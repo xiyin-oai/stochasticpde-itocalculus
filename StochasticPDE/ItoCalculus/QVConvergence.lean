@@ -457,7 +457,7 @@ lemma si_compensated_sum_variance {F : Filtration Ω ℝ}
      X.stoch_integral (↑(i : ℕ) * t / ↑(n + 1)) ω) ^ 2 -
     ∫ s in Icc (↑(i : ℕ) * t / ↑(n + 1)) ((↑(i : ℕ) + 1) * t / ↑(n + 1)),
       (X.diffusion s ω) ^ 2 ∂volume with hZ_def
-  -- Integrability of products (sorry for now - needs L4 + measurability infrastructure)
+  -- Integrability of products from L4 bounds and measurability.
   have hZZ_int : ∀ i j : Fin (n + 1), Integrable (fun ω => Z i ω * Z j ω) μ := by
     intro i j
     -- Each Z_k is integrable (hence AEStronglyMeasurable)

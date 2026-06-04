@@ -32,7 +32,7 @@ square set-integral factorization (from `quadratic_variation_compensator`).
 ## Main Results
 
 * `ItoProcess.compensated_sq_setIntegral_zero` — The conditional isometry
-* `ItoProcess.stoch_integral_squared_orthogonal` — Orthogonality (replaces sorry)
+* `ItoProcess.stoch_integral_squared_orthogonal` — Orthogonality of separated increments
 
 ## References
 

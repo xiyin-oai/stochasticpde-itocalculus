@@ -42,7 +42,8 @@ variable {Ω : Type*} [MeasurableSpace Ω]
 /-! ## Simple Processes
 
 The `SimpleProcess` structure, `stochasticIntegral`, and `stochasticIntegral_at` are
-defined in `Helpers/SimpleProcessDef.lean` to avoid import cycles with helper files.
+defined in `SimpleProcess.lean` to keep the finite-step representation independent
+of the later `L²` construction.
 The isometry proof and other theorems are proved here. -/
 
 namespace SimpleProcess
@@ -1396,21 +1397,22 @@ structure ItoProcess (F : Filtration Ω ℝ) (μ : Measure Ω) where
       Parallel to `diffusion_adapted` for the diffusion coefficient. -/
   drift_adapted : ∀ t : ℝ, @Measurable Ω ℝ (F.σ_algebra t) _ (drift t)
   /-- The drift coefficient is jointly measurable in (t, ω).
-      Together with adaptedness, this gives progressive measurability,
-      needed for parametric integral measurability via Fubini arguments.
+      This is the product-measurability hypothesis used by the current
+      parametric-integral and Fubini arguments. Progressive measurability is
+      stronger in continuous time and should be supplied separately when a
+      theorem specifically requires it.
       Parallel to `diffusion_jointly_measurable` for the diffusion coefficient. -/
   drift_jointly_measurable : Measurable (Function.uncurry drift)
   /-- The diffusion coefficient is adapted to the filtration F:
       σ(t, ·) is F_t-measurable for each t. This is a standard requirement in
       stochastic analysis — the diffusion coefficient must use only information
-      available at time t. Together with joint measurability, this gives progressive
-      measurability. Adaptedness is essential for the conditional isometry
+      available at time t. Adaptedness is essential for the conditional isometry
       E[Z₁·Z₂] = 0 on disjoint intervals (needed for QV convergence and Itô's formula). -/
   diffusion_adapted : ∀ t : ℝ, @Measurable Ω ℝ (F.σ_algebra t) _ (diffusion t)
   /-- The diffusion coefficient is jointly measurable in (t, ω).
-      This is a standard requirement in stochastic analysis: σ(t, ω) must be
-      progressively measurable (adapted + jointly measurable). Joint measurability
-      is needed for Fubini/Tonelli arguments and for inner integral measurability. -/
+      The current proof uses this for Fubini/Tonelli arguments and inner-integral
+      measurability. It does not identify joint measurability plus adaptedness
+      with progressive measurability. -/
   diffusion_jointly_measurable : Measurable (Function.uncurry diffusion)
   /-- The squared diffusion is integrable in time for each ω.
       This is a pathwise regularity condition for the diffusion coefficient:
@@ -1426,16 +1428,15 @@ structure ItoProcess (F : Filtration Ω ℝ) (μ : Measure Ω) where
       σ ∈ L²([0,t] × Ω) for the Itô integral theory. -/
   diffusion_sq_integral_integrable : ∀ (t : ℝ), 0 ≤ t →
     Integrable (fun ω => ∫ s in Set.Icc 0 t, (diffusion s ω)^2 ∂volume) μ
-  /-- The working filtration F is a sub-filtration of the BM's natural filtration.
+  /-- The working filtration F is a sub-filtration of the filtration carried by `BM`.
       This is a compatibility condition: if A ∈ F_s then A ∈ BM.F_s, which allows
       the martingale property (proved w.r.t. BM.F) to imply the F-martingale property.
       In the standard setup where F = BM.F, this is just `le_refl`. -/
   F_le_BM_F : ∀ t, F.σ_algebra t ≤ BM.F.σ_algebra t
   /-- The Brownian motion is adapted to the working filtration F.
-      Standard assumption in Itô calculus: the working filtration F contains
-      BM's natural filtration (Karatzas-Shreve §2.7). Combined with `F_le_BM_F`,
-      this means F and BM.F agree at each time. In the standard setup where
-      F = BM.F, this is `BM.toAdapted.adapted t`.
+      This does not by itself say that `BM.F` is the natural filtration; use
+      `NaturalBrownianMotion` when that exact property is needed. In the standard
+      setup where F = BM.F, this is `BM.toAdapted.adapted t`.
       Needed for the stochastic integral to be F-adapted: the L² limit of
       F-adapted simple process integrals inherits F-adaptedness. -/
   BM_adapted_to_F : ∀ t : ℝ, @Measurable Ω ℝ (F.σ_algebra t) _ (BM.process t)

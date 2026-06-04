@@ -10,8 +10,8 @@ import StochasticPDE.ItoCalculus.ItoFormulaProof
 /-!
 # Ito Formula Core Bridge
 
-Compatibility theorems that apply the existing Itô formula proof to the
-split `ItoProcessCore` assumption bundles via the reconstruction adapter.
+The textbook-facing Itô formula statement and compatibility theorems that
+apply the proof to the split `ItoProcessCore` assumption bundles.
 -/
 
 namespace SPDE
@@ -19,6 +19,28 @@ namespace SPDE
 open MeasureTheory
 
 variable {Ω : Type*} [MeasurableSpace Ω] {μ : Measure Ω}
+
+/-- The analytic assumptions used by the bounded-coefficient Itô formula.
+
+Bundling these hypotheses keeps the textbook statement readable while the
+individual fields remain available to the lower-level proof API. -/
+structure ItoFormulaHypotheses {F : Filtration Ω ℝ}
+    (X : ItoProcessCore F μ) (f : ℝ → ℝ → ℝ) : Prop where
+  time_differentiable : ∀ x, Differentiable ℝ (fun t => f t x)
+  space_contDiff : ∀ t, ContDiff ℝ 2 (fun x => f t x)
+  diffusion_bounded : ∃ M : ℝ, ∀ t ω, |X.diffusion t ω| ≤ M
+  drift_bounded : ∃ M : ℝ, ∀ t ω, |X.drift t ω| ≤ M
+  space_deriv_bounded : ∃ M : ℝ, ∀ t x, |deriv (fun x => f t x) x| ≤ M
+  space_second_deriv_bounded :
+    ∃ M : ℝ, ∀ t x, |deriv (deriv (fun x => f t x)) x| ≤ M
+  time_deriv_bounded : ∃ M : ℝ, ∀ t x, |deriv (fun s => f s x) t| ≤ M
+  time_deriv_continuous :
+    Continuous (fun p : ℝ × ℝ => deriv (fun t => f t p.2) p.1)
+  space_deriv_continuous :
+    Continuous (fun p : ℝ × ℝ => deriv (fun x => f p.1 x) p.2)
+  space_second_deriv_continuous :
+    Continuous (fun p : ℝ × ℝ => deriv (deriv (fun x => f p.1 x)) p.2)
+  initial_sq_integrable : Integrable (fun ω => (X.process 0 ω) ^ 2) μ
 
 /-- Compatibility theorem: martingale property of the Itô remainder for
     split `core` assumptions, via the reconstruction adapter. -/
@@ -233,5 +255,69 @@ theorem ito_formula_core_ofRegularity {F : Filtration Ω ℝ}
       (D := R.toDiffusionRegularity) (FC := R.toFiltrationCompatibility)
       f hf_t hf_x hdiff_bdd hdrift_bdd hf_x_bdd hf_xx_bdd hf_t_bdd
       hf_t_cont hf'_cont hf''_cont hX0_sq)
+
+/-! ## Textbook-facing statement -/
+
+/-- The martingale in Itô's formula, bundled with adaptedness and integrability
+on `[0, ∞)`. -/
+noncomputable def itoFormulaMartingaleCore {F : Filtration Ω ℝ}
+    [IsProbabilityMeasure μ]
+    (X : ItoProcessCore F μ)
+    (R : ItoProcessRegularity X)
+    (f : ℝ → ℝ → ℝ)
+    (H : ItoFormulaHypotheses X f) :
+    NonnegativeMartingale F μ ℝ :=
+  itoFormulaMartingaleOfBounds (X.toItoProcess R) f
+    H.time_differentiable H.space_contDiff
+    H.diffusion_bounded H.drift_bounded
+    H.space_deriv_bounded H.space_second_deriv_bounded H.time_deriv_bounded
+    H.time_deriv_continuous H.space_deriv_continuous
+    H.space_second_deriv_continuous H.initial_sq_integrable
+
+@[simp] theorem itoFormulaMartingaleCore_process {F : Filtration Ω ℝ}
+    [IsProbabilityMeasure μ]
+    (X : ItoProcessCore F μ)
+    (R : ItoProcessRegularity X)
+    (f : ℝ → ℝ → ℝ)
+    (H : ItoFormulaHypotheses X f) :
+    (itoFormulaMartingaleCore X R f H).process = itoRemainderCore X f := rfl
+
+/-- Textbook form of Itô's formula.
+
+The stochastic term is returned as an actual martingale on nonnegative times,
+so adaptedness, integrability, and the martingale identity are all part of the
+conclusion rather than being left implicit. -/
+theorem ito_formula_textbook {F : Filtration Ω ℝ}
+    [IsProbabilityMeasure μ]
+    (X : ItoProcessCore F μ)
+    (R : ItoProcessRegularity X)
+    (f : ℝ → ℝ → ℝ)
+    (H : ItoFormulaHypotheses X f) :
+    ∃ M : NonnegativeMartingale F μ ℝ,
+      (∀ᵐ ω ∂μ, M.process 0 ω = 0) ∧
+      ∀ t : ℝ, 0 ≤ t → ∀ᵐ ω ∂μ,
+        f t (X.process t ω) = f 0 (X.process 0 ω) +
+          (∫ (s : ℝ) in Set.Icc 0 t,
+            (deriv (fun u => f u (X.process s ω)) s +
+             deriv (fun x => f s x) (X.process s ω) * X.drift s ω +
+             (1 / 2) * deriv (deriv (fun x => f s x)) (X.process s ω) *
+             (X.diffusion s ω) ^ 2) ∂volume) +
+          M.process t ω := by
+  let M := itoFormulaMartingaleCore X R f H
+  refine ⟨M, ?_, ?_⟩
+  · filter_upwards with ω
+    change itoRemainderCore X f 0 ω = 0
+    unfold itoRemainderCore
+    have hmeas_zero : volume.restrict (Set.Icc (0 : ℝ) 0) = 0 := by
+      rw [Measure.restrict_eq_zero, Set.Icc_self]
+      simp
+    rw [hmeas_zero, integral_zero_measure]
+    ring
+  · intro t ht
+    filter_upwards with ω
+    change f t (X.process t ω) = f 0 (X.process 0 ω) + _ +
+      itoRemainderCore X f t ω
+    unfold itoRemainderCore
+    ring
 
 end SPDE

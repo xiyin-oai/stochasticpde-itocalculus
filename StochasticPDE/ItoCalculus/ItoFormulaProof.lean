@@ -559,6 +559,61 @@ def siIncrementApprox {F : Filtration Ω ℝ}
     (X.stoch_integral (min ((↑(i : ℕ) + 1) * T / ↑(n + 1)) u) ω -
      X.stoch_integral (min (↑(i : ℕ) * T / ↑(n + 1)) u) ω)
 
+/-- The SI-increment approximation at time `u` is `F_u`-measurable. -/
+theorem si_increment_adapted {F : Filtration Ω ℝ}
+    [IsProbabilityMeasure μ]
+    (X : ItoProcess F μ) (f : ℝ → ℝ → ℝ)
+    (hf_x : ∀ t, ContDiff ℝ 2 (fun x => f t x))
+    (T : ℝ) (hT : 0 ≤ T) (n : ℕ) (u : ℝ) (hu : 0 ≤ u) :
+    @Measurable Ω ℝ (F.σ_algebra u) _ (siIncrementApprox X f T n u) := by
+  unfold siIncrementApprox
+  apply Finset.measurable_sum
+  intro i _
+  let ti : ℝ := ↑(i : ℕ) * T / ↑(n + 1)
+  let ti1 : ℝ := (↑(i : ℕ) + 1) * T / ↑(n + 1)
+  have hti_nn : 0 ≤ ti := by
+    dsimp [ti]
+    positivity
+  have hti1_nn : 0 ≤ ti1 := by
+    dsimp [ti1]
+    positivity
+  have hti_le_ti1 : ti ≤ ti1 := by
+    dsimp [ti, ti1]
+    exact div_le_div_of_nonneg_right
+      (mul_le_mul_of_nonneg_right (by linarith : (↑(i : ℕ) : ℝ) ≤ ↑(i : ℕ) + 1) hT)
+      (Nat.cast_nonneg _)
+  by_cases htiu : ti ≤ u
+  · have hcoeff : @Measurable Ω ℝ (F.σ_algebra u) _
+        (fun ω => deriv (fun x => f ti x) (X.process ti ω)) :=
+      (contDiff_two_deriv_continuous (hf_x ti)).measurable.comp
+        ((X.process_adapted ti).mono (F.mono ti u htiu) le_rfl)
+    have hsi1 : @Measurable Ω ℝ (F.σ_algebra u) _
+        (X.stoch_integral (min ti1 u)) :=
+      (X.stoch_integral_adapted (min ti1 u) (le_min hti1_nn hu)).mono
+        (F.mono _ u (min_le_right _ _)) le_rfl
+    have hsi0 : @Measurable Ω ℝ (F.σ_algebra u) _
+        (X.stoch_integral (min ti u)) :=
+      (X.stoch_integral_adapted (min ti u) (le_min hti_nn hu)).mono
+        (F.mono _ u (min_le_right _ _)) le_rfl
+    simpa [ti, ti1] using hcoeff.mul (hsi1.sub hsi0)
+  · have huti : u ≤ ti := le_of_not_ge htiu
+    have huti1 : u ≤ ti1 := huti.trans hti_le_ti1
+    have hzero : (fun ω =>
+        deriv (fun x => f ti x) (X.process ti ω) *
+          (X.stoch_integral (min ti1 u) ω -
+           X.stoch_integral (min ti u) ω)) = fun _ => 0 := by
+      ext ω
+      rw [min_eq_right huti1, min_eq_right huti, sub_self, mul_zero]
+    have hzero' : (fun ω =>
+        deriv (fun x => f (↑(i : ℕ) * T / ↑(n + 1)) x)
+          (X.process (↑(i : ℕ) * T / ↑(n + 1)) ω) *
+          (X.stoch_integral (min ((↑(i : ℕ) + 1) * T / ↑(n + 1)) u) ω -
+           X.stoch_integral (min (↑(i : ℕ) * T / ↑(n + 1)) u) ω)) =
+        fun _ => 0 := by
+      simpa [ti, ti1] using hzero
+    rw [hzero']
+    exact measurable_const
+
 /-- The SI-increment approximation is integrable at each time u ≥ 0.
     Each term is bounded f'(X_{tᵢ}) (bounded by Mf') times an SI increment
     (L²-integrable hence L¹ on probability space). The finite sum is integrable. -/
@@ -4046,6 +4101,100 @@ theorem ito_formula_martingale {F : Filtration Ω ℝ}
     -- Martingale property of M_n: ∫_A M_n(t) = ∫_A M_n(s) for A ∈ F_s
     (fun n => si_increment_martingale_property X f hf_x hf_x_bdd t ht_pos n
       s t hs hst le_rfl A hA)
+
+/-- The Itô remainder is adapted on nonnegative times.
+
+It is the `L²` limit of the adapted SI-increment approximations. An
+almost-everywhere convergent subsequence and completeness of the filtration
+then identify the remainder as an `F_t`-measurable random variable. -/
+theorem itoRemainder_adapted {F : Filtration Ω ℝ}
+    [IsProbabilityMeasure μ]
+    (X : ItoProcess F μ)
+    (f : ℝ → ℝ → ℝ)
+    (hf_t : ∀ x, Differentiable ℝ (fun t => f t x))
+    (hf_x : ∀ t, ContDiff ℝ 2 (fun x => f t x))
+    (hdiff_bdd : ∃ M : ℝ, ∀ t ω, |X.diffusion t ω| ≤ M)
+    (hdrift_bdd : ∃ M : ℝ, ∀ t ω, |X.drift t ω| ≤ M)
+    (hf_x_bdd : ∃ M : ℝ, ∀ t x, |deriv (fun x => f t x) x| ≤ M)
+    (hf_xx_bdd : ∃ M : ℝ, ∀ t x, |deriv (deriv (fun x => f t x)) x| ≤ M)
+    (hf_t_bdd : ∃ M : ℝ, ∀ t x, |deriv (fun s => f s x) t| ≤ M)
+    (hf_t_cont : Continuous (fun p : ℝ × ℝ => deriv (fun t => f t p.2) p.1))
+    (hf'_cont : Continuous (fun p : ℝ × ℝ => deriv (fun x => f p.1 x) p.2))
+    (hf''_cont : Continuous (fun p : ℝ × ℝ => deriv (deriv (fun x => f p.1 x)) p.2))
+    (hrem_int : ∀ t, 0 ≤ t → Integrable (itoRemainder X f t) μ)
+    (hrem_sq_int : ∀ t, 0 ≤ t →
+      Integrable (fun ω => (itoRemainder X f t ω)^2) μ)
+    (u : ℝ) (hu : 0 ≤ u) :
+    @Measurable Ω ℝ (F.σ_algebra u) _ (itoRemainder X f u) := by
+  rcases hu.eq_or_lt with rfl | hu_pos
+  · have hzero : itoRemainder X f 0 = fun _ => 0 := by
+      funext ω
+      unfold itoRemainder
+      have hmeas_zero : volume.restrict (Set.Icc (0 : ℝ) 0) = 0 := by
+        rw [Measure.restrict_eq_zero, Set.Icc_self]
+        simp
+      rw [hmeas_zero, integral_zero_measure]
+      ring
+    rw [hzero]
+    exact measurable_const
+  · have hL2 := si_increment_L2_convergence X f hf_t hf_x
+      hdiff_bdd hdrift_bdd hf_x_bdd hf_xx_bdd hf_t_bdd
+      hf_t_cont hf'_cont hf''_cont u hu_pos u hu le_rfl
+      (hrem_int u hu) (hrem_sq_int u hu)
+    have hint : ∀ n, Integrable
+        (fun ω => (siIncrementApprox X f u n u ω - itoRemainder X f u ω)^2) μ :=
+      fun n => si_increment_diff_sq_integrable X f hf_x hf_x_bdd
+        u hu n u hu (hrem_int u hu) (hrem_sq_int u hu)
+    have happ_asm : ∀ n, AEStronglyMeasurable (siIncrementApprox X f u n u) μ :=
+      fun n => ((si_increment_adapted X f hf_x u hu n u hu).mono
+        (F.le_ambient u) le_rfl).aestronglyMeasurable
+    obtain ⟨ms, _, hlim⟩ := L2_to_ae_subseq hL2 hint happ_asm
+      (hrem_int u hu).aestronglyMeasurable
+    exact Filtration.measurable_of_tendsto_ae X.usual_conditions
+      (fun n => si_increment_adapted X f hf_x u hu (ms n) u hu) hlim
+
+/-- Textbook martingale object carried by the Itô remainder. -/
+noncomputable def itoFormulaMartingaleOfBounds {F : Filtration Ω ℝ}
+    [IsProbabilityMeasure μ]
+    (X : ItoProcess F μ)
+    (f : ℝ → ℝ → ℝ)
+    (hf_t : ∀ x, Differentiable ℝ (fun t => f t x))
+    (hf_x : ∀ t, ContDiff ℝ 2 (fun x => f t x))
+    (hdiff_bdd : ∃ M : ℝ, ∀ t ω, |X.diffusion t ω| ≤ M)
+    (hdrift_bdd : ∃ M : ℝ, ∀ t ω, |X.drift t ω| ≤ M)
+    (hf_x_bdd : ∃ M : ℝ, ∀ t x, |deriv (fun x => f t x) x| ≤ M)
+    (hf_xx_bdd : ∃ M : ℝ, ∀ t x, |deriv (deriv (fun x => f t x)) x| ≤ M)
+    (hf_t_bdd : ∃ M : ℝ, ∀ t x, |deriv (fun s => f s x) t| ≤ M)
+    (hf_t_cont : Continuous (fun p : ℝ × ℝ => deriv (fun t => f t p.2) p.1))
+    (hf'_cont : Continuous (fun p : ℝ × ℝ => deriv (fun x => f p.1 x) p.2))
+    (hf''_cont : Continuous (fun p : ℝ × ℝ => deriv (deriv (fun x => f p.1 x)) p.2))
+    (hX0_sq : Integrable (fun ω => (X.process 0 ω) ^ 2) μ) :
+    NonnegativeMartingale F μ ℝ := by
+  have hX0 : Integrable (X.process 0) μ :=
+    integrable_of_sq_integrable
+      ((X.process_adapted 0).mono (F.le_ambient 0) le_rfl).aestronglyMeasurable hX0_sq
+  have hrem_int : ∀ t, 0 ≤ t → Integrable (itoRemainder X f t) μ :=
+    fun t ht => itoRemainder_integrable X f hf_t hf_x
+      hf_x_bdd.choose_spec hf_t_bdd.choose_spec hf_xx_bdd.choose_spec
+      hdrift_bdd.choose_spec hdiff_bdd.choose_spec
+      hf_t_cont hf'_cont hf''_cont hX0 t ht
+  have hrem_sq_int : ∀ t, 0 ≤ t →
+      Integrable (fun ω => (itoRemainder X f t ω)^2) μ :=
+    fun t ht => itoRemainder_sq_integrable X f hf_t hf_x
+      hf_x_bdd.choose_spec hf_t_bdd.choose_spec hf_xx_bdd.choose_spec
+      hdrift_bdd.choose_spec hdiff_bdd.choose_spec
+      hf_t_cont hf'_cont hf''_cont hX0_sq t ht
+  exact {
+    process := itoRemainder X f
+    adapted := fun t ht => itoRemainder_adapted X f hf_t hf_x
+      hdiff_bdd hdrift_bdd hf_x_bdd hf_xx_bdd hf_t_bdd
+      hf_t_cont hf'_cont hf''_cont hrem_int hrem_sq_int t ht
+    integrable := hrem_int
+    martingale_property := fun s t hs ht hst A hA =>
+      ito_formula_martingale X f hf_t hf_x hdiff_bdd hdrift_bdd
+        hf_x_bdd hf_xx_bdd hf_t_bdd hf_t_cont hf'_cont hf''_cont
+        hrem_int hrem_sq_int s t hs hst A hA
+  }
 
 /-- The Itô remainder martingale property with integrability derived from
     boundedness and square-integrable initial data. -/
