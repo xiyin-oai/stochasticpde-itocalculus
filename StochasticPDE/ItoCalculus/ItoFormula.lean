@@ -693,7 +693,7 @@ noncomputable def itoFormulaWienerIntegral {F : Filtration Ω ℝ}
             itoFormulaRemainder_sq_integrable X f H t ht
         simpa only [hJ_process] using
           si_increment_L2_convergence Xp f R
-            t htpos t ht le_rfl hrem_int hrem_sq
+            t htpos hrem_int hrem_sq
       · simpa only [K, P] using
           itoMultiplierPartitionIntegrand_L2_tendsto X f H t htpos
 
