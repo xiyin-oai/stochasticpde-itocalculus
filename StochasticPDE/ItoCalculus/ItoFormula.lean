@@ -41,6 +41,24 @@ structure ItoFormulaHypotheses {F : Filtration Ω ℝ}
     Continuous (fun p : ℝ × ℝ => deriv (deriv (fun x => f p.1 x)) p.2)
   initial_sq_integrable : Integrable (fun ω => (X.process 0 ω)^2) μ
 
+/-- The textbook hypotheses, viewed by the legacy analytic proof. -/
+noncomputable def ItoFormulaHypotheses.toRegularity {F : Filtration Ω ℝ}
+    [SFinite μ]
+    {X : ItoProcess F μ} {f : ℝ → ℝ → ℝ}
+    (H : ItoFormulaHypotheses X f) :
+    ItoFormulaRegularity
+      (X.toModel H.diffusion_bounded H.continuous_paths H.usual_conditions) f where
+  time_differentiable := H.time_differentiable
+  space_contDiff := H.space_contDiff
+  diffusion_bounded := H.diffusion_bounded
+  drift_bounded := H.drift_bounded
+  space_deriv_bounded := H.space_deriv_bounded
+  space_second_deriv_bounded := H.space_second_deriv_bounded
+  time_deriv_bounded := H.time_deriv_bounded
+  time_deriv_continuous := H.time_deriv_continuous
+  space_deriv_continuous := H.space_deriv_continuous
+  space_second_deriv_continuous := H.space_second_deriv_continuous
+
 /-- The multiplier of the martingale part in Itô's formula:
 `∂ₓf(t, X_t)`. -/
 noncomputable def itoFormulaMultiplier {F : Filtration Ω ℝ}
@@ -117,43 +135,24 @@ noncomputable def itoMultiplierPartitionProcess {F : Filtration Ω ℝ}
     exact (((itoFormulaMultiplier_progressive X f H).stronglyAdapted _).mono
       (F.le_ambient _)).measurable
 
-/-- The multiplier partition process is adapted to the Brownian filtration. -/
-theorem itoMultiplierPartitionProcess_adapted {F : Filtration Ω ℝ}
+/-- The multiplier partition is an admissible elementary Brownian integrand. -/
+theorem itoMultiplierPartitionProcess_elementary {F : Filtration Ω ℝ}
     (X : ItoProcess F μ) (f : ℝ → ℝ → ℝ)
     (H : ItoFormulaHypotheses X f) (T : ℝ) (hT : 0 < T)
     (n : ℕ) :
-    ∀ i : Fin (itoMultiplierPartitionProcess X f H T hT n).n,
-      @Measurable Ω ℝ
-        (X.brownian.toBrownianMotion.F.σ_algebra
-          ((itoMultiplierPartitionProcess X f H T hT n).times i)) _
-        ((itoMultiplierPartitionProcess X f H T hT n).values i) := by
-  intro i
-  simpa only [X.brownian.filtration_eq] using
-    ((itoFormulaMultiplier_progressive X f H).stronglyAdapted
-      ((itoMultiplierPartitionProcess X f H T hT n).times i)).measurable
-
-/-- The multiplier partition process is uniformly bounded. -/
-theorem itoMultiplierPartitionProcess_bounded {F : Filtration Ω ℝ}
-    (X : ItoProcess F μ) (f : ℝ → ℝ → ℝ)
-    (H : ItoFormulaHypotheses X f) (T : ℝ) (hT : 0 < T)
-    (n : ℕ) :
-    ∀ i : Fin (itoMultiplierPartitionProcess X f H T hT n).n,
-      ∃ C : ℝ, ∀ ω,
-        |(itoMultiplierPartitionProcess X f H T hT n).values i ω| ≤ C := by
-  intro i
-  exact ⟨H.space_deriv_bounded.choose, fun ω =>
-    H.space_deriv_bounded.choose_spec _ (X.process _ ω)⟩
-
-/-- All multiplier partition times are nonnegative. -/
-theorem itoMultiplierPartitionProcess_times_nonneg {F : Filtration Ω ℝ}
-    (X : ItoProcess F μ) (f : ℝ → ℝ → ℝ)
-    (H : ItoFormulaHypotheses X f) (T : ℝ) (hT : 0 < T)
-    (n : ℕ) :
-    ∀ i : Fin (itoMultiplierPartitionProcess X f H T hT n).n,
-      0 ≤ (itoMultiplierPartitionProcess X f H T hT n).times i := by
-  intro i
-  change 0 ≤ (i : ℕ) * T / (n + 1)
-  positivity
+    (itoMultiplierPartitionProcess X f H T hT n).IsBrownianElementary
+      X.brownian.toBrownianMotion := by
+  refine ⟨?_, ?_, ?_⟩
+  · intro i
+    simpa only [X.brownian.filtration_eq] using
+      ((itoFormulaMultiplier_progressive X f H).stronglyAdapted
+        ((itoMultiplierPartitionProcess X f H T hT n).times i)).measurable
+  · intro i
+    exact ⟨H.space_deriv_bounded.choose, fun ω =>
+      H.space_deriv_bounded.choose_spec _ (X.process _ ω)⟩
+  · intro i
+    change 0 ≤ (i : ℕ) * T / (n + 1)
+    positivity
 
 /-- Integrating the multiplier step process against the martingale part gives
 the textbook left-point stochastic Riemann sum. -/
@@ -476,263 +475,6 @@ private theorem itoMultiplierPartitionIntegrand_L2_tendsto
       (fun ω => ∫ s in Set.Icc 0 T, dom s ω ∂volume)
       houter_meas hdom_outer houter_bound hpath_tendsto
 
-/-- Diagonal closure of pointwise textbook stochastic integrals under `L²`
-convergence of both their processes and integrands, at a fixed terminal time. -/
-private theorem textbookStochasticIntegralApproximationOfL2Limit
-    {F : Filtration Ω ℝ} [IsProbabilityMeasure μ]
-    (W : BrownianMotionOn F μ)
-    (t : ℝ) (ht : 0 ≤ t)
-    (K : ℕ → ℝ → Ω → ℝ)
-    (J : ∀ n, TextbookStochasticIntegral F μ W (K n))
-    (target : ItoIntegrand F μ)
-    (process : ℝ → Ω → ℝ)
-    (hprocess_aesm : AEStronglyMeasurable (process t) μ)
-    (hprocess_sq : Integrable (fun ω => (process t ω) ^ 2) μ)
-    (hJ_aesm : ∀ n, AEStronglyMeasurable ((J n).process t) μ)
-    (hJ_sq : ∀ n, Integrable (fun ω => ((J n).process t ω) ^ 2) μ)
-    (hK_jm : ∀ n, Measurable (Function.uncurry (K n)))
-    (hK_sq : ∀ n,
-      Integrable (fun p : ℝ × Ω => (K n p.1 p.2) ^ 2)
-        ((volume.restrict (Set.Icc 0 t)).prod μ))
-    (hprocess_error : ∀ n,
-      Integrable (fun ω => ((J n).process t ω - process t ω) ^ 2) μ)
-    (hintegrand_error : ∀ n,
-      Integrable (fun p : ℝ × Ω =>
-        (K n p.1 p.2 - target.process p.1 p.2) ^ 2)
-        ((volume.restrict (Set.Icc 0 t)).prod μ))
-    (hprocess_tendsto :
-      Filter.Tendsto
-        (fun n => ∫ ω, ((J n).process t ω - process t ω) ^ 2 ∂μ)
-        Filter.atTop (nhds 0))
-    (hintegrand_tendsto :
-      Filter.Tendsto
-        (fun n => ∫ ω, ∫ s in Set.Icc 0 t,
-          (K n s ω - target.process s ω) ^ 2 ∂volume ∂μ)
-        Filter.atTop (nhds 0)) :
-    ∃ approximants : ℕ → SimpleProcess F,
-      (∀ n i, @Measurable Ω ℝ
-        (W.toBrownianMotion.F.σ_algebra ((approximants n).times i)) _
-        ((approximants n).values i)) ∧
-      (∀ n i, ∃ C : ℝ, ∀ ω, |(approximants n).values i ω| ≤ C) ∧
-      (∀ n i, 0 ≤ (approximants n).times i) ∧
-      Filter.Tendsto
-        (fun n => ∫ ω,
-          ((approximants n).stochasticIntegral_at W.toBrownianMotion t ω -
-            process t ω) ^ 2 ∂μ)
-        Filter.atTop (nhds 0) ∧
-      Filter.Tendsto
-        (fun n => ∫ ω, ∫ s in Set.Icc 0 t,
-          ((approximants n).valueAtTime s ω - target.process s ω) ^ 2
-          ∂volume ∂μ)
-        Filter.atTop (nhds 0) ∧
-      (∀ n, Integrable (fun ω =>
-        ((approximants n).stochasticIntegral_at W.toBrownianMotion t ω -
-          process t ω) ^ 2) μ) ∧
-      (∀ n, Integrable (fun p : ℝ × Ω =>
-        ((approximants n).valueAtTime p.1 p.2 -
-          target.process p.1 p.2) ^ 2)
-        ((volume.restrict (Set.Icc 0 t)).prod μ)) := by
-    let A : ℕ → ℕ → SimpleProcess F := fun n =>
-      Classical.choose ((J n).approximation t ht)
-    have hA : ∀ n,
-        (∀ m i, @Measurable Ω ℝ
-          (W.toBrownianMotion.F.σ_algebra ((A n m).times i)) _
-          ((A n m).values i)) ∧
-        (∀ m i, ∃ C : ℝ, ∀ ω, |(A n m).values i ω| ≤ C) ∧
-        (∀ m i, 0 ≤ (A n m).times i) ∧
-        Filter.Tendsto
-          (fun m => ∫ ω,
-            ((A n m).stochasticIntegral_at W.toBrownianMotion t ω -
-              (J n).process t ω) ^ 2 ∂μ)
-          Filter.atTop (nhds 0) ∧
-        Filter.Tendsto
-          (fun m => ∫ ω, ∫ s in Set.Icc 0 t,
-            ((A n m).valueAtTime s ω - K n s ω) ^ 2
-            ∂volume ∂μ)
-          Filter.atTop (nhds 0) ∧
-        (∀ m, Integrable (fun ω =>
-          ((A n m).stochasticIntegral_at W.toBrownianMotion t ω -
-            (J n).process t ω) ^ 2) μ) ∧
-        (∀ m, Integrable (fun p : ℝ × Ω =>
-          ((A n m).valueAtTime p.1 p.2 - K n p.1 p.2) ^ 2)
-          ((volume.restrict (Set.Icc 0 t)).prod μ)) := by
-      intro n
-      exact Classical.choose_spec ((J n).approximation t ht)
-    let ε : ℕ → ℝ := fun n => 1 / (n + 1 : ℝ)
-    have hε : ∀ n, 0 < ε n := fun n => by
-      simp only [ε]
-      positivity
-    have hex : ∀ n, ∃ m,
-        (∫ ω,
-          ((A n m).stochasticIntegral_at W.toBrownianMotion t ω -
-            (J n).process t ω) ^ 2 ∂μ) < ε n ∧
-        (∫ ω, ∫ s in Set.Icc 0 t,
-          ((A n m).valueAtTime s ω - K n s ω) ^ 2
-          ∂volume ∂μ) < ε n := by
-      intro n
-      obtain ⟨mp, hmp⟩ :=
-        (Metric.tendsto_atTop.mp (hA n).2.2.2.1) (ε n) (hε n)
-      obtain ⟨mi, hmi⟩ :=
-        (Metric.tendsto_atTop.mp (hA n).2.2.2.2.1) (ε n) (hε n)
-      refine ⟨max mp mi, ?_, ?_⟩
-      · have h := hmp (max mp mi) (le_max_left _ _)
-        rw [Real.dist_eq, sub_zero,
-          abs_of_nonneg (integral_nonneg fun ω => sq_nonneg _)] at h
-        exact h
-      · have h := hmi (max mp mi) (le_max_right _ _)
-        rw [Real.dist_eq, sub_zero,
-          abs_of_nonneg (integral_nonneg fun ω =>
-            integral_nonneg fun s => sq_nonneg _)] at h
-        exact h
-    let m : ℕ → ℕ := fun n => Classical.choose (hex n)
-    let B : ℕ → SimpleProcess F := fun n => A n (m n)
-    refine ⟨B, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-    · exact fun n => (hA n).1 (m n)
-    · exact fun n => (hA n).2.1 (m n)
-    · exact fun n => (hA n).2.2.1 (m n)
-    · have hε_tendsto : Filter.Tendsto ε Filter.atTop (nhds 0) := by
-        simpa only [ε] using
-          (tendsto_one_div_add_atTop_nhds_zero_nat (𝕜 := ℝ))
-      apply squeeze_zero
-      · intro n
-        exact integral_nonneg fun ω => sq_nonneg _
-      · intro n
-        have hinner_int : Integrable (fun ω =>
-            ((B n).stochasticIntegral_at W.toBrownianMotion t ω -
-              (J n).process t ω) ^ 2) μ := by
-          exact SimpleProcess.stochasticIntegral_at_sub_sq_integrable
-            (B n) W.toBrownianMotion ((hA n).1 (m n))
-            ((hA n).2.1 (m n)) ((hA n).2.2.1 (m n))
-            ((J n).process t)
-            (integrable_of_sq_integrable
-              (hJ_aesm n) (hJ_sq n))
-            (hJ_sq n) t ht
-        have hupper_int : Integrable (fun ω =>
-            2 * ((B n).stochasticIntegral_at W.toBrownianMotion t ω -
-              (J n).process t ω) ^ 2 +
-            2 * ((J n).process t ω - process t ω) ^ 2) μ :=
-          (hinner_int.const_mul 2).add
-            ((hprocess_error n).const_mul 2)
-        calc
-          ∫ ω, ((B n).stochasticIntegral_at W.toBrownianMotion t ω -
-              process t ω) ^ 2 ∂μ
-              ≤ ∫ ω,
-                  (2 * ((B n).stochasticIntegral_at
-                      W.toBrownianMotion t ω - (J n).process t ω) ^ 2 +
-                   2 * ((J n).process t ω - process t ω) ^ 2) ∂μ :=
-                integral_mono_of_nonneg
-                  (ae_of_all _ fun ω => sq_nonneg _) hupper_int
-                  (ae_of_all _ fun ω => by
-                    nlinarith [sq_nonneg
-                      ((B n).stochasticIntegral_at W.toBrownianMotion t ω -
-                        (J n).process t ω -
-                        ((J n).process t ω - process t ω))])
-          _ = 2 * (∫ ω,
-                ((B n).stochasticIntegral_at W.toBrownianMotion t ω -
-                  (J n).process t ω) ^ 2 ∂μ) +
-              2 * (∫ ω,
-                ((J n).process t ω - process t ω) ^ 2 ∂μ) := by
-                rw [integral_add, integral_const_mul, integral_const_mul]
-                exact (hinner_int.const_mul 2)
-                exact ((hprocess_error n).const_mul 2)
-          _ ≤ 2 * ε n +
-              2 * (∫ ω,
-                ((J n).process t ω - process t ω) ^ 2 ∂μ) := by
-                gcongr
-                exact (Classical.choose_spec (hex n)).1.le
-      · have houter := hprocess_tendsto
-        simpa only [mul_zero, add_zero] using
-          (hε_tendsto.const_mul 2).add (houter.const_mul 2)
-    · have hε_tendsto : Filter.Tendsto ε Filter.atTop (nhds 0) := by
-        simpa only [ε] using
-          (tendsto_one_div_add_atTop_nhds_zero_nat (𝕜 := ℝ))
-      apply squeeze_zero
-      · intro n
-        exact integral_nonneg fun ω => integral_nonneg fun s => sq_nonneg _
-      · intro n
-        obtain ⟨CB, _, hCB⟩ :=
-          (B n).valueAtTime_uniform_bounded ((hA n).2.1 (m n))
-        have hinner_prod : Integrable (fun p : ℝ × Ω =>
-            ((B n).valueAtTime p.1 p.2 - K n p.1 p.2) ^ 2)
-            ((volume.restrict (Set.Icc 0 t)).prod μ) :=
-          diff_sq_integrable_prod
-            (B n).valueAtTime_jointly_measurable
-            (hK_jm n) ⟨CB, hCB⟩ (hK_sq n)
-        have houter_prod := hintegrand_error n
-        have hupper_prod : Integrable (fun p : ℝ × Ω =>
-            2 * ((B n).valueAtTime p.1 p.2 -
-              K n p.1 p.2) ^ 2 +
-            2 * (K n p.1 p.2 -
-              target.process p.1 p.2) ^ 2)
-            ((volume.restrict (Set.Icc 0 t)).prod μ) :=
-          (hinner_prod.const_mul 2).add (houter_prod.const_mul 2)
-        have hfinal_prod : Integrable (fun p : ℝ × Ω =>
-            ((B n).valueAtTime p.1 p.2 -
-              target.process p.1 p.2) ^ 2)
-            ((volume.restrict (Set.Icc 0 t)).prod μ) := by
-          apply hupper_prod.mono'
-          · exact ((B n).valueAtTime_jointly_measurable.sub
-              target.jointly_measurable).pow_const 2 |>.aestronglyMeasurable
-          · filter_upwards with p
-            rw [Real.norm_eq_abs, abs_of_nonneg (sq_nonneg _)]
-            nlinarith [add_sq_le
-              (a := (B n).valueAtTime p.1 p.2 - K n p.1 p.2)
-              (b := K n p.1 p.2 - target.process p.1 p.2)]
-        calc
-          ∫ ω, ∫ s in Set.Icc 0 t,
-              ((B n).valueAtTime s ω - target.process s ω) ^ 2
-              ∂volume ∂μ
-              = ∫ p : ℝ × Ω,
-              ((B n).valueAtTime p.1 p.2 -
-                target.process p.1 p.2) ^ 2
-              ∂((volume.restrict (Set.Icc 0 t)).prod μ) :=
-                (integral_prod_symm _ hfinal_prod).symm
-          _ ≤ ∫ p : ℝ × Ω,
-                  (2 * ((B n).valueAtTime p.1 p.2 -
-                    K n p.1 p.2) ^ 2 +
-                   2 * (K n p.1 p.2 -
-                    target.process p.1 p.2) ^ 2)
-                  ∂((volume.restrict (Set.Icc 0 t)).prod μ) :=
-                integral_mono_of_nonneg
-                  (ae_of_all _ fun p => sq_nonneg _) hupper_prod
-                  (ae_of_all _ fun p => by
-                    nlinarith [add_sq_le
-                      (a := (B n).valueAtTime p.1 p.2 - K n p.1 p.2)
-                      (b := K n p.1 p.2 - target.process p.1 p.2)])
-          _ = 2 * (∫ ω, ∫ s in Set.Icc 0 t,
-                ((B n).valueAtTime s ω - K n s ω) ^ 2
-                ∂volume ∂μ) +
-              2 * (∫ ω, ∫ s in Set.Icc 0 t,
-                (K n s ω - target.process s ω) ^ 2
-                ∂volume ∂μ) := by
-                rw [integral_add (hinner_prod.const_mul 2)
-                    (houter_prod.const_mul 2),
-                  integral_const_mul, integral_const_mul,
-                  integral_prod_symm _ hinner_prod,
-                  integral_prod_symm _ houter_prod]
-          _ ≤ 2 * ε n +
-              2 * (∫ ω, ∫ s in Set.Icc 0 t,
-                (K n s ω - target.process s ω) ^ 2
-                ∂volume ∂μ) := by
-                gcongr
-                exact (Classical.choose_spec (hex n)).2.le
-      · have houter := hintegrand_tendsto
-        simpa only [mul_zero, add_zero] using
-          (hε_tendsto.const_mul 2).add (houter.const_mul 2)
-    · intro n
-      exact SimpleProcess.stochasticIntegral_at_sub_sq_integrable
-        (B n) W.toBrownianMotion ((hA n).1 (m n))
-        ((hA n).2.1 (m n)) ((hA n).2.2.1 (m n))
-        (process t)
-        (integrable_of_sq_integrable hprocess_aesm hprocess_sq)
-        hprocess_sq t ht
-    · intro n
-      obtain ⟨CB, _, hCB⟩ :=
-        (B n).valueAtTime_uniform_bounded ((hA n).2.1 (m n))
-      exact diff_sq_integrable_prod
-        (B n).valueAtTime_jointly_measurable target.jointly_measurable
-        ⟨CB, hCB⟩ (target.locally_square_integrable t ht)
-
 /-- The finite-variation integrand in Itô's formula:
 `∂ₜf + ∂ₓf b + 1/2 ∂ₓₓf σ²`. -/
 noncomputable def itoFormulaDrift {F : Filtration Ω ℝ}
@@ -785,25 +527,25 @@ theorem formula (R : ItoFormulaResult X f H) (t : ℝ) (_ht : 0 ≤ t) :
 
 end ItoFormulaResult
 
-/-- The martingale term in Itô's formula. -/
-noncomputable def itoFormulaMartingale {F : Filtration Ω ℝ}
+/-- The Itô remainder is integrable at every nonnegative time. -/
+theorem itoFormulaRemainder_integrable {F : Filtration Ω ℝ}
     [IsProbabilityMeasure μ]
     (X : ItoProcess F μ) (f : ℝ → ℝ → ℝ)
-    (H : ItoFormulaHypotheses X f) :
-    NonnegativeMartingale F μ ℝ :=
-  itoFormulaMartingaleOfBounds
-    (X.toModel H.diffusion_bounded H.continuous_paths H.usual_conditions) f
-    H.time_differentiable H.space_contDiff
-    H.diffusion_bounded H.drift_bounded
-    H.space_deriv_bounded H.space_second_deriv_bounded H.time_deriv_bounded
-    H.time_deriv_continuous H.space_deriv_continuous
-    H.space_second_deriv_continuous H.initial_sq_integrable
-
-@[simp] theorem itoFormulaMartingale_process {F : Filtration Ω ℝ}
-    [IsProbabilityMeasure μ]
-    (X : ItoProcess F μ) (f : ℝ → ℝ → ℝ)
-    (H : ItoFormulaHypotheses X f) :
-    (itoFormulaMartingale X f H).process = itoRemainder X f := rfl
+    (H : ItoFormulaHypotheses X f) (t : ℝ) (ht : 0 ≤ t) :
+    Integrable (itoRemainder X f t) μ := by
+  let Xp := X.toModel H.diffusion_bounded H.continuous_paths H.usual_conditions
+  have hX0 : Integrable (X.process 0) μ :=
+    integrable_of_sq_integrable
+      (((X.adapted 0).measurable.mono (F.le_ambient 0) le_rfl).aestronglyMeasurable)
+      H.initial_sq_integrable
+  simpa [Xp, itoRemainder, itoFormulaDrift, itoRemainderModel] using
+    (SPDE.itoRemainder_integrable Xp f
+      H.time_differentiable H.space_contDiff
+      H.space_deriv_bounded.choose_spec H.time_deriv_bounded.choose_spec
+      H.space_second_deriv_bounded.choose_spec H.drift_bounded.choose_spec
+      H.diffusion_bounded.choose_spec H.time_deriv_continuous
+      H.space_deriv_continuous H.space_second_deriv_continuous
+      hX0 t ht)
 
 /-- The Itô remainder is square-integrable at every nonnegative time. -/
 theorem itoFormulaRemainder_sq_integrable {F : Filtration Ω ℝ}
@@ -820,6 +562,29 @@ theorem itoFormulaRemainder_sq_integrable {F : Filtration Ω ℝ}
       H.diffusion_bounded.choose_spec H.time_deriv_continuous
       H.space_deriv_continuous H.space_second_deriv_continuous
       H.initial_sq_integrable t ht)
+
+/-- The Itô remainder is adapted. Terminal-time L² convergence is enough;
+coherence of textbook stochastic integrals supplies the martingale step
+separately. -/
+theorem itoFormulaRemainder_adapted {F : Filtration Ω ℝ}
+    [IsProbabilityMeasure μ]
+    (X : ItoProcess F μ) (f : ℝ → ℝ → ℝ)
+    (H : ItoFormulaHypotheses X f) (t : ℝ) (ht : 0 ≤ t) :
+    @Measurable Ω ℝ (F.σ_algebra t) _ (itoRemainder X f t) := by
+  let Xp := X.toModel H.diffusion_bounded H.continuous_paths H.usual_conditions
+  let R : ItoFormulaRegularity Xp f := by
+    simpa only [Xp] using H.toRegularity
+  have hrem_int : ∀ u, 0 ≤ u → Integrable (itoRemainderModel Xp f u) μ := by
+    intro u hu
+    simpa [Xp, itoRemainder, itoFormulaDrift, itoRemainderModel] using
+      itoFormulaRemainder_integrable X f H u hu
+  have hrem_sq : ∀ u, 0 ≤ u →
+      Integrable (fun ω => (itoRemainderModel Xp f u ω) ^ 2) μ := by
+    intro u hu
+    simpa [Xp, itoRemainder, itoFormulaDrift, itoRemainderModel] using
+      itoFormulaRemainder_sq_integrable X f H u hu
+  simpa [Xp, itoRemainder, itoFormulaDrift, itoRemainderModel] using
+    itoRemainder_adapted Xp f R hrem_int hrem_sq t ht
 
 /-- The ordinary textbook Wiener integral
 `∫₀ᵗ ∂ₓf(s,X_s) σ_s dW_s`, constructed by `L²` completion. -/
@@ -843,7 +608,16 @@ noncomputable def itoFormulaWienerIntegral {F : Filtration Ω ℝ}
           omega
         adapted := fun _ => measurable_const
       }
-      refine ⟨fun _ => Z, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+      refine {
+        approximants := fun _ => Z
+        adapted := ?_
+        bounded := ?_
+        times_nonneg := ?_
+        integral_L2_tendsto := ?_
+        integrand_L2_tendsto := ?_
+        integral_error_integrable := ?_
+        integrand_error_integrable := ?_
+      }
       · intro n i
         exact measurable_const
       · intro n i
@@ -859,6 +633,8 @@ noncomputable def itoFormulaWienerIntegral {F : Filtration Ω ℝ}
     · have htpos : 0 < t := lt_of_le_of_ne ht (Ne.symm ht0)
       let Xp := X.toModel H.diffusion_bounded
         H.continuous_paths H.usual_conditions
+      let R : ItoFormulaRegularity Xp f := by
+        simpa only [Xp] using H.toRegularity
       let P : ℕ → SimpleProcess F :=
         fun n => itoMultiplierPartitionProcess X f H t htpos n
       let K : ℕ → ℝ → Ω → ℝ := fun n s ω =>
@@ -866,9 +642,7 @@ noncomputable def itoFormulaWienerIntegral {F : Filtration Ω ℝ}
       let J : ∀ n, TextbookStochasticIntegral F μ X.brownian (K n) :=
         fun n => TextbookStochasticIntegral.ofElementaryMultiplier
           X.stochasticIntegral (P n)
-          (itoMultiplierPartitionProcess_adapted X f H t htpos n)
-          (itoMultiplierPartitionProcess_bounded X f H t htpos n)
-          (itoMultiplierPartitionProcess_times_nonneg X f H t htpos n)
+          (itoMultiplierPartitionProcess_elementary X f H t htpos n)
       have hJ_process : ∀ n, (J n).process t =
           siIncrementApprox Xp f t n t := by
         intro n
@@ -878,53 +652,16 @@ noncomputable def itoFormulaWienerIntegral {F : Filtration Ω ℝ}
         rw [show P n = itoMultiplierPartitionProcess X f H t htpos n from rfl,
           itoMultiplierPartitionProcess_integralAgainst]
         rfl
-      apply textbookStochasticIntegralApproximationOfL2Limit
+      apply TextbookStochasticIntegral.approximationOfL2Limit
         X.brownian t ht K J (itoFormulaIntegrand X f H)
         (itoRemainder X f)
-      · simpa only [← itoFormulaMartingale_process X f H] using
-          ((itoFormulaMartingale X f H).integrable t ht).aestronglyMeasurable
+      · exact ((itoFormulaRemainder_adapted X f H t ht).mono
+          (F.le_ambient t) le_rfl).aestronglyMeasurable
       · exact itoFormulaRemainder_sq_integrable X f H t ht
-      · intro n
-        change AEStronglyMeasurable
-          ((P n).integralAgainst X.stochasticIntegral.integrator t) μ
-        exact X.stochasticIntegral.integralAgainst_aestronglyMeasurable
-          (P n)
-          (itoMultiplierPartitionProcess_times_nonneg X f H t htpos n)
-          t ht
-      · intro n
-        change Integrable (fun ω =>
-          ((P n).integralAgainst X.stochasticIntegral.integrator t ω) ^ 2) μ
-        exact X.stochasticIntegral.integralAgainst_sq_integrable
-          (P n)
-          (itoMultiplierPartitionProcess_adapted X f H t htpos n)
-          (itoMultiplierPartitionProcess_bounded X f H t htpos n)
-          (itoMultiplierPartitionProcess_times_nonneg X f H t htpos n)
-          t ht
-      · intro n
-        exact (P n).valueAtTime_jointly_measurable.mul
-          X.diffusion.jointly_measurable
-      · intro n
-        obtain ⟨C, _, hC⟩ :=
-          (P n).valueAtTime_uniform_bounded
-            (itoMultiplierPartitionProcess_bounded X f H t htpos n)
-        apply (X.diffusion.locally_square_integrable t ht).const_mul (C ^ 2)
-          |>.mono'
-        · exact ((P n).valueAtTime_jointly_measurable.mul
-            X.diffusion.jointly_measurable).pow_const 2
-            |>.aestronglyMeasurable
-        · filter_upwards with p
-          have hsq : |(P n).valueAtTime p.1 p.2| ^ 2 ≤ C ^ 2 := by
-            nlinarith [hC p.1 p.2, abs_nonneg
-              ((P n).valueAtTime p.1 p.2)]
-          simp only [K]
-          rw [Real.norm_eq_abs, abs_of_nonneg (sq_nonneg _), mul_pow]
-          exact mul_le_mul_of_nonneg_right
-            (by simpa [sq_abs] using hsq)
-            (sq_nonneg (X.diffusion.process p.1 p.2))
       · intro n
         have hrem_int : Integrable (itoRemainderModel Xp f t) μ := by
           simpa [Xp, itoRemainder, itoFormulaDrift, itoRemainderModel] using
-            (itoFormulaMartingale X f H).integrable t ht
+            itoFormulaRemainder_integrable X f H t ht
         have hrem_sq : Integrable
             (fun ω => (itoRemainderModel Xp f t ω)^2) μ := by
           simpa [Xp, itoRemainder, itoFormulaDrift, itoRemainderModel] using
@@ -935,7 +672,7 @@ noncomputable def itoFormulaWienerIntegral {F : Filtration Ω ℝ}
       · intro n
         obtain ⟨CP, _, hP⟩ :=
           (P n).valueAtTime_uniform_bounded
-            (itoMultiplierPartitionProcess_bounded X f H t htpos n)
+            (itoMultiplierPartitionProcess_elementary X f H t htpos n).bounded
         obtain ⟨Cσ, hσ⟩ := H.diffusion_bounded
         apply diff_sq_integrable_prod
           ((P n).valueAtTime_jointly_measurable.mul
@@ -949,21 +686,39 @@ noncomputable def itoFormulaWienerIntegral {F : Filtration Ω ℝ}
           ((itoFormulaIntegrand X f H).locally_square_integrable t ht)
       · have hrem_int : Integrable (itoRemainderModel Xp f t) μ := by
           simpa [Xp, itoRemainder, itoFormulaDrift, itoRemainderModel] using
-            (itoFormulaMartingale X f H).integrable t ht
+            itoFormulaRemainder_integrable X f H t ht
         have hrem_sq : Integrable
             (fun ω => (itoRemainderModel Xp f t ω)^2) μ := by
           simpa [Xp, itoRemainder, itoFormulaDrift, itoRemainderModel] using
             itoFormulaRemainder_sq_integrable X f H t ht
         simpa only [hJ_process] using
-          si_increment_L2_convergence Xp f
-            H.time_differentiable H.space_contDiff
-            H.diffusion_bounded H.drift_bounded
-            H.space_deriv_bounded H.space_second_deriv_bounded
-            H.time_deriv_bounded H.time_deriv_continuous
-            H.space_deriv_continuous H.space_second_deriv_continuous
+          si_increment_L2_convergence Xp f R
             t htpos t ht le_rfl hrem_int hrem_sq
       · simpa only [K, P] using
           itoMultiplierPartitionIntegrand_L2_tendsto X f H t htpos
+
+/-- The martingale term in Itô's formula, obtained from the generic
+martingale theorem for textbook stochastic integrals. -/
+noncomputable def itoFormulaMartingale {F : Filtration Ω ℝ}
+    [IsProbabilityMeasure μ]
+    (X : ItoProcess F μ) (f : ℝ → ℝ → ℝ)
+    (H : ItoFormulaHypotheses X f) :
+    NonnegativeMartingale F μ ℝ where
+  process := itoRemainder X f
+  adapted := itoFormulaRemainder_adapted X f H
+  integrable := itoFormulaRemainder_integrable X f H
+  martingale_property := by
+    intro s t hs _ht hst A hA
+    exact (itoFormulaWienerIntegral X f H).martingale_setIntegral
+      (itoFormulaRemainder_integrable X f H)
+      (itoFormulaRemainder_sq_integrable X f H)
+      hs hst hA
+
+@[simp] theorem itoFormulaMartingale_process {F : Filtration Ω ℝ}
+    [IsProbabilityMeasure μ]
+    (X : ItoProcess F μ) (f : ℝ → ℝ → ℝ)
+    (H : ItoFormulaHypotheses X f) :
+    (itoFormulaMartingale X f H).process = itoRemainder X f := rfl
 
 /-- The explicit stochastic-integral term in Itô's formula:
 `∫₀ᵗ ∂ₓf(s,X_s) d(∫₀ˢ σ_r dW_r) = ∫₀ᵗ ∂ₓf(s,X_s)σ_s dW_s`. -/

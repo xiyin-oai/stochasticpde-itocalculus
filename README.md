@@ -64,9 +64,11 @@ public stochastic-calculus objects:
   elementary predictable approximations with L², isometry, and a.e.
   convergence certificates.
 - `TextbookStochasticIntegral F μ W σ` is the pointwise textbook `L²`
-  completion of bounded elementary predictable integrals. It records both
-  convergence statements and integrability of every squared approximation
-  error.
+  completion of bounded elementary predictable integrals.
+- `ElementaryL2Approximation` is its named construction certificate, recording
+  process convergence, integrand convergence, and integrability of both errors.
+- `SimpleProcess.IsBrownianElementary` bundles adaptedness, boundedness, and
+  nonnegative partition times for elementary Brownian integrands.
 - `ItoProcess F μ` bundles the state process, coefficients, driving Brownian
   motion, stochastic integral, decomposition, progressive measurability, and
   joint measurability.
@@ -108,7 +110,9 @@ The proof proceeds through:
 7. L² convergence of all error terms.
 8. Preservation of the martingale property under L² limits.
 9. Finite-step stochastic associativity and a diagonal `L²` construction of
-   the ordinary Wiener integral of `∂ₓf·σ`.
+   the ordinary Wiener integral of `∂ₓf·σ`. Generic diagonal and
+   bounded-multiplier closure lemmas keep this machinery out of the public
+   Itô-formula proof.
 
 The public proof is deliberately short: the analytic work stays in the
 implementation theorem, while the textbook theorem packages the transformed

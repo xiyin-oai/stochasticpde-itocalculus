@@ -99,6 +99,15 @@ theorem squareIntegral_integrable [SFinite μ] (σ : ItoIntegrand F μ)
 
 end ItoIntegrand
 
+/-- A bounded elementary predictable process on nonnegative time for a given
+Brownian filtration. -/
+structure SimpleProcess.IsBrownianElementary {F : Filtration Ω ℝ}
+    (H : SimpleProcess F) (W : BrownianMotion Ω μ) : Prop where
+  adapted : ∀ i : Fin H.n,
+    @Measurable Ω ℝ (W.F.σ_algebra (H.times i)) _ (H.values i)
+  bounded : ∀ i : Fin H.n, ∃ C : ℝ, ∀ ω, |H.values i ω| ≤ C
+  times_nonneg : ∀ i : Fin H.n, 0 ≤ H.times i
+
 /-- The stochastic integral of an Itô integrand against Brownian motion.
 
 The approximating sequence is expressed with textbook elementary predictable
@@ -614,6 +623,39 @@ theorem integralAgainst_sq_integrable
 
 end StochasticIntegral
 
+/-- The elementary predictable approximation data at one terminal time.
+
+This is the textbook `L²` construction certificate: the same elementary
+processes converge both after stochastic integration and as integrands on
+`[0,t] × Ω`. -/
+structure ElementaryL2Approximation (F : Filtration Ω ℝ) (μ : Measure Ω)
+    (W : BrownianMotionOn F μ) (integrand process : ℝ → Ω → ℝ)
+    (t : ℝ) where
+  approximants : ℕ → SimpleProcess F
+  adapted : ∀ n i, @Measurable Ω ℝ
+    (W.toBrownianMotion.F.σ_algebra ((approximants n).times i)) _
+    ((approximants n).values i)
+  bounded : ∀ n i, ∃ C : ℝ, ∀ ω, |(approximants n).values i ω| ≤ C
+  times_nonneg : ∀ n i, 0 ≤ (approximants n).times i
+  integral_L2_tendsto :
+    Filter.Tendsto
+      (fun n => ∫ ω,
+        ((approximants n).stochasticIntegral_at W.toBrownianMotion t ω -
+          process t ω) ^ 2 ∂μ)
+      Filter.atTop (nhds 0)
+  integrand_L2_tendsto :
+    Filter.Tendsto
+      (fun n => ∫ ω, ∫ s in Set.Icc 0 t,
+        ((approximants n).valueAtTime s ω - integrand s ω) ^ 2
+        ∂volume ∂μ)
+      Filter.atTop (nhds 0)
+  integral_error_integrable : ∀ n, Integrable (fun ω =>
+    ((approximants n).stochasticIntegral_at W.toBrownianMotion t ω -
+      process t ω) ^ 2) μ
+  integrand_error_integrable : ∀ n, Integrable (fun p : ℝ × Ω =>
+    ((approximants n).valueAtTime p.1 p.2 - integrand p.1 p.2) ^ 2)
+    ((volume.restrict (Set.Icc 0 t)).prod μ)
+
 /-- A textbook Itô integral, defined pointwise in time by `L²` completion of
 bounded elementary predictable integrals.
 
@@ -624,34 +666,437 @@ structure TextbookStochasticIntegral (F : Filtration Ω ℝ) (μ : Measure Ω)
     (W : BrownianMotionOn F μ) (integrand : ℝ → Ω → ℝ) where
   process : ℝ → Ω → ℝ
   approximation : ∀ t, 0 ≤ t →
-    ∃ approximants : ℕ → SimpleProcess F,
-      (∀ n i, @Measurable Ω ℝ
-        (W.toBrownianMotion.F.σ_algebra ((approximants n).times i)) _
-        ((approximants n).values i)) ∧
-      (∀ n i, ∃ C : ℝ, ∀ ω, |(approximants n).values i ω| ≤ C) ∧
-      (∀ n i, 0 ≤ (approximants n).times i) ∧
-      Filter.Tendsto
-        (fun n => ∫ ω,
-          ((approximants n).stochasticIntegral_at W.toBrownianMotion t ω -
-            process t ω) ^ 2 ∂μ)
-        Filter.atTop (nhds 0) ∧
-      Filter.Tendsto
-        (fun n => ∫ ω, ∫ s in Set.Icc 0 t,
-          ((approximants n).valueAtTime s ω - integrand s ω) ^ 2
-          ∂volume ∂μ)
-        Filter.atTop (nhds 0) ∧
-      (∀ n, Integrable (fun ω =>
-        ((approximants n).stochasticIntegral_at W.toBrownianMotion t ω -
-          process t ω) ^ 2) μ) ∧
-      (∀ n, Integrable (fun p : ℝ × Ω =>
-        ((approximants n).valueAtTime p.1 p.2 -
-          integrand p.1 p.2) ^ 2)
-        ((volume.restrict (Set.Icc 0 t)).prod μ))
+    ElementaryL2Approximation F μ W integrand process t
 
 namespace TextbookStochasticIntegral
 
 variable {F : Filtration Ω ℝ} {W : BrownianMotionOn F μ}
   {integrand : ℝ → Ω → ℝ}
+
+/-- Itô isometry for the difference of two bounded elementary integrands. -/
+private theorem simpleIntegral_sub_sq_eq
+    [IsProbabilityMeasure μ]
+    (H K : SimpleProcess F)
+    (hH_adapted : ∀ i : Fin H.n,
+      @Measurable Ω ℝ (W.toBrownianMotion.F.σ_algebra (H.times i)) _ (H.values i))
+    (hK_adapted : ∀ i : Fin K.n,
+      @Measurable Ω ℝ (W.toBrownianMotion.F.σ_algebra (K.times i)) _ (K.values i))
+    (hH_bdd : ∀ i : Fin H.n, ∃ C : ℝ, ∀ ω, |H.values i ω| ≤ C)
+    (hK_bdd : ∀ i : Fin K.n, ∃ C : ℝ, ∀ ω, |K.values i ω| ≤ C)
+    (hH_nn : ∀ i : Fin H.n, 0 ≤ H.times i)
+    (hK_nn : ∀ i : Fin K.n, 0 ≤ K.times i)
+    (t : ℝ) (ht : 0 ≤ t) :
+    ∫ ω, (H.stochasticIntegral_at W.toBrownianMotion t ω -
+      K.stochasticIntegral_at W.toBrownianMotion t ω) ^ 2 ∂μ =
+    ∫ ω, ∫ s in Set.Icc 0 t,
+      (H.valueAtTime s ω - K.valueAtTime s ω) ^ 2 ∂volume ∂μ := by
+  let D := H.mergedProcess K 1 (-1)
+  have hD_adapted : ∀ i : Fin D.n,
+      @Measurable Ω ℝ
+        (W.toBrownianMotion.F.σ_algebra (D.times i)) _ (D.values i) := by
+    intro i
+    exact (measurable_const.mul
+      (H.valueAtTime_measurable_filtration _ hH_adapted)).add
+      (measurable_const.mul
+        (K.valueAtTime_measurable_filtration _ hK_adapted))
+  have hD_bdd : ∀ i : Fin D.n, ∃ C : ℝ, ∀ ω, |D.values i ω| ≤ C := by
+    intro i
+    obtain ⟨CH, hCH⟩ := H.valueAtTime_bounded _ hH_bdd
+    obtain ⟨CK, hCK⟩ := K.valueAtTime_bounded _ hK_bdd
+    refine ⟨CH + CK, fun ω => ?_⟩
+    change |1 * H.valueAtTime _ ω + (-1) * K.valueAtTime _ ω| ≤ CH + CK
+    simp only [one_mul, neg_one_mul, ← sub_eq_add_neg]
+    exact (abs_sub _ _).trans (add_le_add (hCH ω) (hCK ω))
+  have hD_nn : ∀ i : Fin D.n, 0 ≤ D.times i := by
+    intro i
+    have hmem := SimpleProcess.mergedProcess_times_mem H K 1 (-1) i
+    simp only [SimpleProcess.mergedFinset, Finset.mem_union,
+      SimpleProcess.partitionFinset, Finset.mem_image, Finset.mem_univ,
+      true_and] at hmem
+    rcases hmem with ⟨j, hj⟩ | ⟨j, hj⟩
+    · rw [← hj]
+      exact hH_nn j
+    · rw [← hj]
+      exact hK_nn j
+  have hiso := SimpleProcess.isometry_at D W.toBrownianMotion
+    hD_adapted hD_bdd hD_nn t ht
+  simpa only [D, SimpleProcess.mergedProcess_integral_eq,
+    SimpleProcess.mergedProcess_valueAtTime_linear, one_mul, neg_one_mul,
+    ← sub_eq_add_neg] using hiso
+
+/-- Product-space integrability of an approximation error restricts from
+`[0,t]` to every smaller interval `[0,s]`. -/
+private theorem integrandError_integrable_of_le
+    [SFinite μ] {process : ℝ → Ω → ℝ}
+    (Q : ElementaryL2Approximation F μ W integrand process t)
+    {s : ℝ} (hst : s ≤ t) (n : ℕ) :
+    Integrable (fun p : ℝ × Ω =>
+      ((Q.approximants n).valueAtTime p.1 p.2 - integrand p.1 p.2) ^ 2)
+      ((volume.restrict (Set.Icc 0 s)).prod μ) := by
+  let g : ℝ × Ω → ℝ := fun p =>
+    ((Q.approximants n).valueAtTime p.1 p.2 - integrand p.1 p.2) ^ 2
+  have hg := Q.integrand_error_integrable n
+  have hconv : ∀ u : ℝ, (volume.restrict (Set.Icc 0 u)).prod μ =
+      (volume.prod μ).restrict (Set.Icc 0 u ×ˢ Set.univ) := fun u => by
+    conv_lhs =>
+      rw [show μ = μ.restrict Set.univ from Measure.restrict_univ.symm]
+    exact Measure.prod_restrict (Set.Icc 0 u) Set.univ
+  rw [hconv] at hg ⊢
+  exact hg.mono_measure (Measure.restrict_mono
+    (Set.prod_mono (Set.Icc_subset_Icc_right hst) le_rfl) le_rfl)
+
+/-- The integrand approximation on `[0,t]` also converges on `[0,s]` for
+`0 ≤ s ≤ t`. -/
+private theorem integrand_L2_tendsto_of_le
+    [SFinite μ] {process : ℝ → Ω → ℝ}
+    (Q : ElementaryL2Approximation F μ W integrand process t)
+    {s : ℝ} (_hs : 0 ≤ s) (hst : s ≤ t) :
+    Filter.Tendsto
+      (fun n => ∫ ω, ∫ u in Set.Icc 0 s,
+        ((Q.approximants n).valueAtTime u ω - integrand u ω) ^ 2
+        ∂volume ∂μ)
+      Filter.atTop (nhds 0) := by
+  apply squeeze_zero
+  · exact fun n => integral_nonneg fun ω =>
+      integral_nonneg fun u => sq_nonneg _
+  · intro n
+    have hs_int := integrandError_integrable_of_le Q hst n
+    have ht_int := Q.integrand_error_integrable n
+    let g : ℝ × Ω → ℝ := fun p =>
+      ((Q.approximants n).valueAtTime p.1 p.2 - integrand p.1 p.2) ^ 2
+    have hconv : ∀ u : ℝ, (volume.restrict (Set.Icc 0 u)).prod μ =
+        (volume.prod μ).restrict (Set.Icc 0 u ×ˢ Set.univ) := fun u => by
+      conv_lhs =>
+        rw [show μ = μ.restrict Set.univ from Measure.restrict_univ.symm]
+      exact Measure.prod_restrict (Set.Icc 0 u) Set.univ
+    have hmeasure :
+        (volume.restrict (Set.Icc 0 s)).prod μ ≤
+          (volume.restrict (Set.Icc 0 t)).prod μ := by
+      rw [hconv s, hconv t]
+      exact Measure.restrict_mono
+        (Set.prod_mono (Set.Icc_subset_Icc_right hst) le_rfl) le_rfl
+    have hmono :
+        ∫ p, g p ∂((volume.restrict (Set.Icc 0 s)).prod μ) ≤
+        ∫ p, g p ∂((volume.restrict (Set.Icc 0 t)).prod μ) := by
+      exact integral_mono_measure hmeasure
+        (ae_of_all _ fun p => sq_nonneg _) ht_int
+    calc
+      ∫ ω, ∫ u in Set.Icc 0 s,
+          ((Q.approximants n).valueAtTime u ω - integrand u ω) ^ 2
+          ∂volume ∂μ
+          = ∫ p, g p ∂((volume.restrict (Set.Icc 0 s)).prod μ) :=
+            (integral_prod_symm _ hs_int).symm
+      _ ≤ ∫ p, g p ∂((volume.restrict (Set.Icc 0 t)).prod μ) := hmono
+      _ = ∫ ω, ∫ u in Set.Icc 0 t,
+          ((Q.approximants n).valueAtTime u ω - integrand u ω) ^ 2
+          ∂volume ∂μ :=
+            integral_prod_symm _ ht_int
+  · exact Q.integrand_L2_tendsto
+
+/-- A pointwise textbook stochastic integral is coherent across terminal
+times: approximants chosen for `[0,t]` converge to the same process at every
+earlier time `s ≤ t`. -/
+theorem integral_L2_tendsto_of_le
+    [IsProbabilityMeasure μ]
+    (I : TextbookStochasticIntegral F μ W integrand)
+    {s t : ℝ} (hs : 0 ≤ s) (hst : s ≤ t) :
+    Filter.Tendsto
+      (fun n => ∫ ω,
+        (((I.approximation t (hs.trans hst)).approximants n).stochasticIntegral_at
+            W.toBrownianMotion s ω -
+          I.process s ω) ^ 2 ∂μ)
+      Filter.atTop (nhds 0) := by
+  let Qt := I.approximation t (hs.trans hst)
+  let Qs := I.approximation s hs
+  let A : ℕ → SimpleProcess F := Qt.approximants
+  let B : ℕ → SimpleProcess F := Qs.approximants
+  let ε : ℕ → ℝ := fun n => ∫ ω, ∫ u in Set.Icc 0 s,
+    ((A n).valueAtTime u ω - (B n).valueAtTime u ω) ^ 2 ∂volume ∂μ
+  have hAt_int : ∀ n, Integrable (fun p : ℝ × Ω =>
+      ((A n).valueAtTime p.1 p.2 - integrand p.1 p.2) ^ 2)
+      ((volume.restrict (Set.Icc 0 s)).prod μ) :=
+    fun n => integrandError_integrable_of_le Qt hst n
+  have hBs_int : ∀ n, Integrable (fun p : ℝ × Ω =>
+      ((B n).valueAtTime p.1 p.2 - integrand p.1 p.2) ^ 2)
+      ((volume.restrict (Set.Icc 0 s)).prod μ) :=
+    Qs.integrand_error_integrable
+  have hAB_int : ∀ n, Integrable (fun p : ℝ × Ω =>
+      ((A n).valueAtTime p.1 p.2 - (B n).valueAtTime p.1 p.2) ^ 2)
+      ((volume.restrict (Set.Icc 0 s)).prod μ) := by
+    intro n
+    exact sq_sub_integrable_of_sq_sub_integrable
+      (hAt_int n)
+      (by
+        convert hBs_int n using 1
+        ext p
+        ring)
+      (((A n).valueAtTime_jointly_measurable.sub
+        (B n).valueAtTime_jointly_measurable).pow_const 2
+        |>.aestronglyMeasurable)
+  have hε : Filter.Tendsto ε Filter.atTop (nhds 0) := by
+    apply squeeze_zero
+    · exact fun n => integral_nonneg fun ω =>
+        integral_nonneg fun u => sq_nonneg _
+    · intro n
+      have hupper : Integrable (fun p : ℝ × Ω =>
+          2 * ((A n).valueAtTime p.1 p.2 - integrand p.1 p.2) ^ 2 +
+          2 * ((B n).valueAtTime p.1 p.2 - integrand p.1 p.2) ^ 2)
+          ((volume.restrict (Set.Icc 0 s)).prod μ) :=
+        ((hAt_int n).const_mul 2).add ((hBs_int n).const_mul 2)
+      change (∫ ω, ∫ u in Set.Icc 0 s,
+        ((A n).valueAtTime u ω - (B n).valueAtTime u ω) ^ 2
+        ∂volume ∂μ) ≤ _
+      calc
+        ∫ ω, ∫ u in Set.Icc 0 s,
+            ((A n).valueAtTime u ω - (B n).valueAtTime u ω) ^ 2
+            ∂volume ∂μ
+            = ∫ p : ℝ × Ω,
+            ((A n).valueAtTime p.1 p.2 - (B n).valueAtTime p.1 p.2) ^ 2
+            ∂((volume.restrict (Set.Icc 0 s)).prod μ) :=
+              (integral_prod_symm _ (hAB_int n)).symm
+        _ ≤ ∫ p : ℝ × Ω,
+                (2 * ((A n).valueAtTime p.1 p.2 - integrand p.1 p.2) ^ 2 +
+                 2 * ((B n).valueAtTime p.1 p.2 - integrand p.1 p.2) ^ 2)
+                ∂((volume.restrict (Set.Icc 0 s)).prod μ) := by
+              exact integral_mono_of_nonneg
+                (ae_of_all _ fun p => sq_nonneg _) hupper
+                (ae_of_all _ fun p => by
+                  nlinarith [sq_nonneg
+                    (((A n).valueAtTime p.1 p.2 - integrand p.1 p.2) +
+                     ((B n).valueAtTime p.1 p.2 - integrand p.1 p.2))])
+        _ = 2 * (∫ ω, ∫ u in Set.Icc 0 s,
+              ((A n).valueAtTime u ω - integrand u ω) ^ 2 ∂volume ∂μ) +
+            2 * (∫ ω, ∫ u in Set.Icc 0 s,
+              ((B n).valueAtTime u ω - integrand u ω) ^ 2 ∂volume ∂μ) := by
+              rw [integral_add, integral_const_mul, integral_const_mul,
+                integral_prod_symm _ (hAt_int n),
+                integral_prod_symm _ (hBs_int n)]
+              exact (hAt_int n).const_mul 2
+              exact (hBs_int n).const_mul 2
+    · simpa only [mul_zero, add_zero] using
+        ((integrand_L2_tendsto_of_le Qt hs hst).const_mul 2).add
+          (Qs.integrand_L2_tendsto.const_mul 2)
+  have hAB_sq : ∀ n, Integrable (fun ω =>
+      ((A n).stochasticIntegral_at W.toBrownianMotion s ω -
+        (B n).stochasticIntegral_at W.toBrownianMotion s ω) ^ 2) μ := by
+    intro n
+    have hA_sq := SimpleProcess.stochasticIntegral_at_sub_sq_integrable
+      (A n) W.toBrownianMotion (Qt.adapted n) (Qt.bounded n)
+      (Qt.times_nonneg n) (fun _ => 0) (integrable_const 0) (by simp) s hs
+    have hB_sq := SimpleProcess.stochasticIntegral_at_sub_sq_integrable
+      (B n) W.toBrownianMotion (Qs.adapted n) (Qs.bounded n)
+      (Qs.times_nonneg n) (fun _ => 0) (integrable_const 0) (by simp) s hs
+    have hA_int := SimpleProcess.stochasticIntegral_at_integrable
+      (A n) W.toBrownianMotion (Qt.adapted n) (Qt.bounded n)
+      (Qt.times_nonneg n) s hs
+    have hB_int := SimpleProcess.stochasticIntegral_at_integrable
+      (B n) W.toBrownianMotion (Qs.adapted n) (Qs.bounded n)
+      (Qs.times_nonneg n) s hs
+    simp only [sub_zero] at hA_sq hB_sq
+    apply ((hA_sq.const_mul 2).add (hB_sq.const_mul 2)).mono'
+      ((hA_int.aestronglyMeasurable.sub hB_int.aestronglyMeasurable).pow 2)
+    filter_upwards with ω
+    simp only [Pi.add_apply]
+    change ‖((A n).stochasticIntegral_at W.toBrownianMotion s ω -
+      (B n).stochasticIntegral_at W.toBrownianMotion s ω) ^ 2‖ ≤
+      2 * (A n).stochasticIntegral_at W.toBrownianMotion s ω ^ 2 +
+      2 * (B n).stochasticIntegral_at W.toBrownianMotion s ω ^ 2
+    rw [Real.norm_eq_abs, abs_of_nonneg (sq_nonneg _)]
+    nlinarith [sq_nonneg
+      ((A n).stochasticIntegral_at W.toBrownianMotion s ω +
+       (B n).stochasticIntegral_at W.toBrownianMotion s ω)]
+  apply L2_tendsto_of_diagonal_bound hAB_sq
+    Qs.integral_error_integrable
+    (fun n => ?_) hε Qs.integral_L2_tendsto
+  rw [simpleIntegral_sub_sq_eq (A n) (B n)
+    (Qt.adapted n) (Qs.adapted n) (Qt.bounded n) (Qs.bounded n)
+    (Qt.times_nonneg n) (Qs.times_nonneg n) s hs]
+
+/-- Every textbook stochastic integral has the martingale set-integral
+property once its process is known to be integrable and square-integrable. -/
+theorem martingale_setIntegral
+    [IsProbabilityMeasure μ]
+    (I : TextbookStochasticIntegral F μ W integrand)
+    (hprocess_int : ∀ t, 0 ≤ t → Integrable (I.process t) μ)
+    (hprocess_sq : ∀ t, 0 ≤ t →
+      Integrable (fun ω => (I.process t ω) ^ 2) μ)
+    {s t : ℝ} (hs : 0 ≤ s) (hst : s ≤ t)
+    {A : Set Ω} (hA : MeasurableSet[F.σ_algebra s] A) :
+    ∫ ω in A, I.process t ω ∂μ = ∫ ω in A, I.process s ω ∂μ := by
+  let Q := I.approximation t (hs.trans hst)
+  exact martingale_setIntegral_eq_of_L2_limit
+    (hprocess_int s hs) (hprocess_int t (hs.trans hst))
+    (fun n => SimpleProcess.stochasticIntegral_at_integrable
+      (Q.approximants n) W.toBrownianMotion (Q.adapted n)
+      (Q.bounded n) (Q.times_nonneg n) s hs)
+    (fun n => SimpleProcess.stochasticIntegral_at_integrable
+      (Q.approximants n) W.toBrownianMotion (Q.adapted n)
+      (Q.bounded n) (Q.times_nonneg n) t (hs.trans hst))
+    (fun n => SimpleProcess.stochasticIntegral_at_sub_sq_integrable
+      (Q.approximants n) W.toBrownianMotion (Q.adapted n)
+      (Q.bounded n) (Q.times_nonneg n)
+      (I.process s) (hprocess_int s hs) (hprocess_sq s hs) s hs)
+    (fun n => SimpleProcess.stochasticIntegral_at_sub_sq_integrable
+      (Q.approximants n) W.toBrownianMotion (Q.adapted n)
+      (Q.bounded n) (Q.times_nonneg n)
+      (I.process t) (hprocess_int t (hs.trans hst))
+      (hprocess_sq t (hs.trans hst)) t (hs.trans hst))
+    (I.integral_L2_tendsto_of_le hs hst)
+    Q.integral_L2_tendsto
+    (F.le_ambient s A hA)
+    (fun n => SimpleProcess.stochasticIntegral_at_martingale
+      (Q.approximants n) W.toBrownianMotion (Q.adapted n)
+      (Q.bounded n) (Q.times_nonneg n) s t hs hst A
+      (by simpa only [W.filtration_eq] using hA))
+
+/-- Diagonal closure of textbook stochastic-integral approximations at one
+terminal time. The inner integrals may use different elementary sequences;
+the construction selects one sufficiently accurate term from each sequence. -/
+noncomputable def approximationOfL2Limit
+    [IsProbabilityMeasure μ]
+    (W : BrownianMotionOn F μ)
+    (t : ℝ) (ht : 0 ≤ t)
+    (K : ℕ → ℝ → Ω → ℝ)
+    (J : ∀ n, TextbookStochasticIntegral F μ W (K n))
+    (target : ItoIntegrand F μ)
+    (process : ℝ → Ω → ℝ)
+    (hprocess_aesm : AEStronglyMeasurable (process t) μ)
+    (hprocess_sq : Integrable (fun ω => (process t ω) ^ 2) μ)
+    (hprocess_error : ∀ n,
+      Integrable (fun ω => ((J n).process t ω - process t ω) ^ 2) μ)
+    (hintegrand_error : ∀ n,
+      Integrable (fun p : ℝ × Ω =>
+        (K n p.1 p.2 - target.process p.1 p.2) ^ 2)
+        ((volume.restrict (Set.Icc 0 t)).prod μ))
+    (hprocess_tendsto :
+      Filter.Tendsto
+        (fun n => ∫ ω, ((J n).process t ω - process t ω) ^ 2 ∂μ)
+        Filter.atTop (nhds 0))
+    (hintegrand_tendsto :
+      Filter.Tendsto
+        (fun n => ∫ ω, ∫ s in Set.Icc 0 t,
+          (K n s ω - target.process s ω) ^ 2 ∂volume ∂μ)
+        Filter.atTop (nhds 0)) :
+    ElementaryL2Approximation F μ W target.process process t := by
+  let Q : ∀ n, ElementaryL2Approximation F μ W (K n) (J n).process t :=
+    fun n => (J n).approximation t ht
+  let A : ℕ → ℕ → SimpleProcess F := fun n => (Q n).approximants
+  let ε : ℕ → ℝ := fun n => 1 / (n + 1 : ℝ)
+  have hε_pos : ∀ n, 0 < ε n := fun n => by
+    simp only [ε]
+    positivity
+  have hselect : ∀ n, ∃ m,
+      (∫ ω,
+        ((A n m).stochasticIntegral_at W.toBrownianMotion t ω -
+          (J n).process t ω) ^ 2 ∂μ) < ε n ∧
+      (∫ ω, ∫ s in Set.Icc 0 t,
+        ((A n m).valueAtTime s ω - K n s ω) ^ 2
+        ∂volume ∂μ) < ε n := by
+    intro n
+    obtain ⟨mp, hmp⟩ :=
+      (Metric.tendsto_atTop.mp (Q n).integral_L2_tendsto)
+        (ε n) (hε_pos n)
+    obtain ⟨mi, hmi⟩ :=
+      (Metric.tendsto_atTop.mp (Q n).integrand_L2_tendsto)
+        (ε n) (hε_pos n)
+    refine ⟨max mp mi, ?_, ?_⟩
+    · have h := hmp (max mp mi) (le_max_left _ _)
+      rw [Real.dist_eq, sub_zero,
+        abs_of_nonneg (integral_nonneg fun ω => sq_nonneg _)] at h
+      exact h
+    · have h := hmi (max mp mi) (le_max_right _ _)
+      rw [Real.dist_eq, sub_zero,
+        abs_of_nonneg (integral_nonneg fun ω =>
+          integral_nonneg fun s => sq_nonneg _)] at h
+      exact h
+  let m : ℕ → ℕ := fun n => Classical.choose (hselect n)
+  let B : ℕ → SimpleProcess F := fun n => A n (m n)
+  have hε_tendsto : Filter.Tendsto ε Filter.atTop (nhds 0) := by
+    simpa only [ε] using
+      (tendsto_one_div_add_atTop_nhds_zero_nat (𝕜 := ℝ))
+  have hinner_process : ∀ n, Integrable (fun ω =>
+      ((B n).stochasticIntegral_at W.toBrownianMotion t ω -
+        (J n).process t ω) ^ 2) μ := by
+    intro n
+    simpa only [B, A] using (Q n).integral_error_integrable (m n)
+  have hinner_integrand : ∀ n, Integrable (fun p : ℝ × Ω =>
+      ((B n).valueAtTime p.1 p.2 - K n p.1 p.2) ^ 2)
+      ((volume.restrict (Set.Icc 0 t)).prod μ) := by
+    intro n
+    simpa only [B, A] using (Q n).integrand_error_integrable (m n)
+  have hfinal_integrand : ∀ n, Integrable (fun p : ℝ × Ω =>
+      ((B n).valueAtTime p.1 p.2 - target.process p.1 p.2) ^ 2)
+      ((volume.restrict (Set.Icc 0 t)).prod μ) := by
+    intro n
+    exact sq_sub_integrable_of_sq_sub_integrable
+      (hinner_integrand n) (hintegrand_error n)
+      (((B n).valueAtTime_jointly_measurable.sub
+        target.jointly_measurable).pow_const 2).aestronglyMeasurable
+  have hprocess_integrable : Integrable (process t) μ := by
+    refine (hprocess_sq.add (integrable_const 1)).mono'
+      hprocess_aesm ?_
+    filter_upwards with ω
+    simp only [Pi.add_apply, Real.norm_eq_abs]
+    nlinarith [sq_nonneg (|process t ω| - 1),
+      sq_abs (process t ω), abs_nonneg (process t ω)]
+  refine {
+    approximants := B
+    adapted := fun n => (Q n).adapted (m n)
+    bounded := fun n => (Q n).bounded (m n)
+    times_nonneg := fun n => (Q n).times_nonneg (m n)
+    integral_L2_tendsto := ?_
+    integrand_L2_tendsto := ?_
+    integral_error_integrable := ?_
+    integrand_error_integrable := hfinal_integrand
+  }
+  · apply L2_tendsto_of_diagonal_bound
+      hinner_process hprocess_error
+      (fun n => (Classical.choose_spec (hselect n)).1.le)
+      hε_tendsto hprocess_tendsto
+  · let ν := (volume.restrict (Set.Icc 0 t)).prod μ
+    have hinner_bound : ∀ n,
+        ∫ p : ℝ × Ω,
+          ((B n).valueAtTime p.1 p.2 - K n p.1 p.2) ^ 2 ∂ν ≤ ε n := by
+      intro n
+      rw [integral_prod_symm _ (hinner_integrand n)]
+      exact (Classical.choose_spec (hselect n)).2.le
+    have houter_prod : Filter.Tendsto
+        (fun n => ∫ p : ℝ × Ω,
+          (K n p.1 p.2 - target.process p.1 p.2) ^ 2 ∂ν)
+        Filter.atTop (nhds 0) := by
+      have heq :
+          (fun n => ∫ p : ℝ × Ω,
+            (K n p.1 p.2 - target.process p.1 p.2) ^ 2 ∂ν) =
+          (fun n => ∫ ω, ∫ s in Set.Icc 0 t,
+            (K n s ω - target.process s ω) ^ 2 ∂volume ∂μ) := by
+        funext n
+        exact integral_prod_symm _ (hintegrand_error n)
+      rw [heq]
+      exact hintegrand_tendsto
+    have htotal_prod : Filter.Tendsto
+        (fun n => ∫ p : ℝ × Ω,
+          ((B n).valueAtTime p.1 p.2 -
+            target.process p.1 p.2) ^ 2 ∂ν)
+        Filter.atTop (nhds 0) :=
+      L2_tendsto_of_diagonal_bound
+        hinner_integrand hintegrand_error hinner_bound
+        hε_tendsto houter_prod
+    have heq :
+        (fun n => ∫ ω, ∫ s in Set.Icc 0 t,
+          ((B n).valueAtTime s ω - target.process s ω) ^ 2
+          ∂volume ∂μ) =
+        (fun n => ∫ p : ℝ × Ω,
+          ((B n).valueAtTime p.1 p.2 -
+            target.process p.1 p.2) ^ 2 ∂ν) := by
+      funext n
+      exact (integral_prod_symm _ (hfinal_integrand n)).symm
+    rw [heq]
+    exact htotal_prod
+  · intro n
+    exact SimpleProcess.stochasticIntegral_at_sub_sq_integrable
+      (B n) W.toBrownianMotion ((Q n).adapted (m n))
+      ((Q n).bounded (m n)) ((Q n).times_nonneg (m n))
+      (process t) hprocess_integrable hprocess_sq t ht
 
 /-- A strong global stochastic-integral construction is, in particular, a
 textbook pointwise `L²` stochastic integral. -/
@@ -662,8 +1107,16 @@ noncomputable def ofStochasticIntegral {σ : ItoIntegrand F μ}
   process := I.process
   approximation := by
     intro t ht
-    refine ⟨fun n => (I.approximants n).toSimpleProcess,
-      ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+    refine {
+      approximants := fun n => (I.approximants n).toSimpleProcess
+      adapted := ?_
+      bounded := ?_
+      times_nonneg := ?_
+      integral_L2_tendsto := ?_
+      integrand_L2_tendsto := ?_
+      integral_error_integrable := ?_
+      integrand_error_integrable := ?_
+    }
     · intro n i
       simpa only [W.filtration_eq] using
         (I.approximants n).toSimpleProcess_adapted i
@@ -691,11 +1144,7 @@ noncomputable def ofElementaryMultiplier
     [IsProbabilityMeasure μ] {σ : ItoIntegrand F μ}
     (I : StochasticIntegral F μ W σ)
     (H : SimpleProcess F)
-    (hH_adapted : ∀ i : Fin H.n,
-      @Measurable Ω ℝ (W.toBrownianMotion.F.σ_algebra (H.times i)) _
-        (H.values i))
-    (hH_bounded : ∀ i : Fin H.n, ∃ C : ℝ, ∀ ω, |H.values i ω| ≤ C)
-    (hH_nonneg : ∀ i : Fin H.n, 0 ≤ H.times i) :
+    (hH : H.IsBrownianElementary W.toBrownianMotion) :
     TextbookStochasticIntegral F μ W
       (fun t ω => H.valueAtTime t ω * σ.process t ω) where
   process := fun t ω => H.integralAgainst I.integrator t ω
@@ -703,179 +1152,69 @@ noncomputable def ofElementaryMultiplier
     intro t ht
     let approx : ℕ → SimpleProcess F := fun n =>
       H.mergedProductProcess (I.approximants n).toSimpleProcess
-    refine ⟨approx, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-    · intro n
-      exact H.mergedProductProcess_adapted_BM
-        (I.approximants n).toSimpleProcess W.toBrownianMotion
-        hH_adapted (fun i => by
-          simpa only [W.filtration_eq] using
-            (I.approximants n).toSimpleProcess_adapted i)
-    · intro n
-      exact H.mergedProductProcess_bounded
-        (I.approximants n).toSimpleProcess hH_bounded
-        (I.approximants n).toSimpleProcess_bounded
-    · intro n
-      exact H.mergedProductProcess_nonneg_times
-        (I.approximants n).toSimpleProcess hH_nonneg
-        (I.approximants n).toSimpleProcess_times_nonneg
-    · have hconv := I.integralAgainst_approximants_L2_tendsto
-        H hH_bounded hH_nonneg t ht
-      simpa only [approx, StochasticIntegral.approximantIntegrator,
-        SimpleProcess.mergedProductProcess_stochasticIntegral_at] using hconv
-    · obtain ⟨C, hC_nonneg, hC⟩ :=
-        H.valueAtTime_uniform_bounded hH_bounded
-      let baseError : ℕ → Ω → ℝ := fun n ω =>
-        ∫ s in Set.Icc 0 t,
-          ((I.approximants n).valueAtTime s ω - σ.process s ω) ^ 2
-          ∂volume
-      have hbase_int : ∀ n, Integrable (baseError n) μ := by
-        intro n
-        obtain ⟨Cn, _, hCn⟩ :=
-          (I.approximants n).toSimpleProcess.valueAtTime_uniform_bounded
-            (I.approximants n).toSimpleProcess_bounded
-        have hprod := diff_sq_integrable_prod
-          (f := fun s ω =>
-            (I.approximants n).toSimpleProcess.valueAtTime s ω)
-          (g := σ.process)
-          (SimpleProcess.valueAtTime_jointly_measurable
-            (I.approximants n).toSimpleProcess)
-          σ.jointly_measurable
-          ⟨Cn, hCn⟩
-          (σ.locally_square_integrable t ht)
-        simpa [baseError, ElementaryPredictableProcess.valueAtTime] using
-          hprod.integral_prod_right
-      have hupper : Filter.Tendsto
-          (fun n => C ^ 2 * ∫ ω, baseError n ω ∂μ)
-          Filter.atTop (nhds 0) := by
-        simpa [baseError, mul_zero,
-          ElementaryPredictableProcess.valueAtTime] using
-          tendsto_const_nhds.mul (I.integrand_L2_tendsto t ht)
-      apply squeeze_zero
-      · intro n
-        exact integral_nonneg fun ω => integral_nonneg fun s => sq_nonneg _
-      · intro n
-        obtain ⟨Cn, _, hCn⟩ :=
-          (I.approximants n).toSimpleProcess.valueAtTime_uniform_bounded
-            (I.approximants n).toSimpleProcess_bounded
-        have hprod := diff_sq_integrable_prod
-          (f := fun s ω =>
-            (I.approximants n).toSimpleProcess.valueAtTime s ω)
-          (g := σ.process)
-          (SimpleProcess.valueAtTime_jointly_measurable
-            (I.approximants n).toSimpleProcess)
-          σ.jointly_measurable
-          ⟨Cn, hCn⟩
-          (σ.locally_square_integrable t ht)
-        have hpoint : ∀ᵐ ω ∂μ,
-            ∫ s in Set.Icc 0 t,
-              ((approx n).valueAtTime s ω -
-                H.valueAtTime s ω * σ.process s ω) ^ 2 ∂volume ≤
-              C ^ 2 * baseError n ω := by
-          filter_upwards [hprod.prod_left_ae] with ω hpath
-          have hdom : ∀ᵐ s ∂volume.restrict (Set.Icc 0 t),
-              ((approx n).valueAtTime s ω -
-                H.valueAtTime s ω * σ.process s ω) ^ 2 ≤
-                C ^ 2 *
-                  ((I.approximants n).toSimpleProcess.valueAtTime s ω -
-                    σ.process s ω) ^ 2 := by
-            filter_upwards with s
-            rw [SimpleProcess.mergedProductProcess_valueAtTime]
-            have hv := hC s ω
-            have hv_sq : (H.valueAtTime s ω) ^ 2 ≤ C ^ 2 := by
-              nlinarith [sq_abs (H.valueAtTime s ω),
-                abs_nonneg (H.valueAtTime s ω)]
-            have heq_left :
-                (H.valueAtTime s ω *
-                    (I.approximants n).toSimpleProcess.valueAtTime s ω -
-                  H.valueAtTime s ω * σ.process s ω) ^ 2 =
-                  (H.valueAtTime s ω) ^ 2 *
-                    ((I.approximants n).toSimpleProcess.valueAtTime s ω -
-                      σ.process s ω) ^ 2 := by ring
-            rw [heq_left]
-            exact mul_le_mul_of_nonneg_right hv_sq (sq_nonneg _)
-          have hdom_int : Integrable
-              (fun s => C ^ 2 *
-                ((I.approximants n).toSimpleProcess.valueAtTime s ω -
-                  σ.process s ω) ^ 2)
-              (volume.restrict (Set.Icc 0 t)) :=
-            hpath.const_mul _
-          have hlower_asm : AEStronglyMeasurable
-              (fun s => ((approx n).valueAtTime s ω -
-                H.valueAtTime s ω * σ.process s ω) ^ 2)
-              (volume.restrict (Set.Icc 0 t)) := by
-            have happ_meas : Measurable (fun s => (approx n).valueAtTime s ω) :=
-              (SimpleProcess.valueAtTime_jointly_measurable (approx n)).comp
-                (measurable_id.prodMk measurable_const)
-            have hH_meas : Measurable (fun s => H.valueAtTime s ω) :=
-              H.valueAtTime_jointly_measurable.comp
-                (measurable_id.prodMk measurable_const)
-            have hσ_meas : Measurable (fun s => σ.process s ω) :=
-              σ.jointly_measurable.comp (measurable_id.prodMk measurable_const)
-            exact ((happ_meas.sub (hH_meas.mul hσ_meas)).pow_const 2)
-              |>.aestronglyMeasurable
-          have hlower_int : Integrable
-              (fun s => ((approx n).valueAtTime s ω -
-                H.valueAtTime s ω * σ.process s ω) ^ 2)
-              (volume.restrict (Set.Icc 0 t)) :=
-            hdom_int.mono' hlower_asm (by
-              filter_upwards [hdom] with s hs
-              rw [Real.norm_eq_abs, abs_of_nonneg (sq_nonneg _)]
-              exact hs)
-          calc
-            ∫ s in Set.Icc 0 t,
-                ((approx n).valueAtTime s ω -
-                  H.valueAtTime s ω * σ.process s ω) ^ 2 ∂volume
-                ≤ ∫ s in Set.Icc 0 t, C ^ 2 *
-                    ((I.approximants n).valueAtTime s ω -
-                      σ.process s ω) ^ 2 ∂volume :=
-                  integral_mono_ae hlower_int hdom_int hdom
-            _ = C ^ 2 * baseError n ω := by
-                  rw [MeasureTheory.integral_const_mul]
-        have hupper_int : Integrable (fun ω => C ^ 2 * baseError n ω) μ :=
-          (hbase_int n).const_mul _
-        exact integral_mono_of_nonneg
-          (ae_of_all _ fun ω => integral_nonneg fun s => sq_nonneg _)
-          hupper_int hpoint
-      · simpa [integral_const_mul] using hupper
-    · intro n
-      simpa only [approx, StochasticIntegral.approximantIntegrator,
-        SimpleProcess.mergedProductProcess_stochasticIntegral_at] using
-        I.integralAgainst_approximant_sub_sq_integrable
-          H hH_bounded hH_nonneg n t ht
-    · intro n
-      obtain ⟨C, _, hC⟩ :=
-        H.valueAtTime_uniform_bounded hH_bounded
+    let base : ℕ → ℝ → Ω → ℝ := fun n =>
+      (I.approximants n).toSimpleProcess.valueAtTime
+    have hbase_int : ∀ n, Integrable (fun p : ℝ × Ω =>
+        (base n p.1 p.2 - σ.process p.1 p.2) ^ 2)
+        ((volume.restrict (Set.Icc 0 t)).prod μ) := by
+      intro n
       obtain ⟨Cn, _, hCn⟩ :=
         (I.approximants n).toSimpleProcess.valueAtTime_uniform_bounded
           (I.approximants n).toSimpleProcess_bounded
-      have hbase := diff_sq_integrable_prod
-        (f := fun s ω =>
-          (I.approximants n).toSimpleProcess.valueAtTime s ω)
-        (g := σ.process)
+      exact diff_sq_integrable_prod
         (SimpleProcess.valueAtTime_jointly_measurable
           (I.approximants n).toSimpleProcess)
         σ.jointly_measurable ⟨Cn, hCn⟩
         (σ.locally_square_integrable t ht)
-      apply (hbase.const_mul (C ^ 2)).mono'
-      · exact (((SimpleProcess.valueAtTime_jointly_measurable (approx n)).sub
-          (H.valueAtTime_jointly_measurable.mul σ.jointly_measurable)).pow_const 2)
-          |>.aestronglyMeasurable
-      · filter_upwards with p
-        rw [Real.norm_eq_abs, abs_of_nonneg (sq_nonneg _)]
-        rw [SimpleProcess.mergedProductProcess_valueAtTime]
-        have hv := hC p.1 p.2
-        have hv_sq : (H.valueAtTime p.1 p.2) ^ 2 ≤ C ^ 2 := by
-          nlinarith [sq_abs (H.valueAtTime p.1 p.2),
-            abs_nonneg (H.valueAtTime p.1 p.2)]
-        have heq :
-            (H.valueAtTime p.1 p.2 *
-                (I.approximants n).toSimpleProcess.valueAtTime p.1 p.2 -
-              H.valueAtTime p.1 p.2 * σ.process p.1 p.2) ^ 2 =
-              (H.valueAtTime p.1 p.2) ^ 2 *
-                ((I.approximants n).toSimpleProcess.valueAtTime p.1 p.2 -
-                  σ.process p.1 p.2) ^ 2 := by ring
-        rw [heq]
-        exact mul_le_mul_of_nonneg_right hv_sq (sq_nonneg _)
+    have hmult := bounded_multiplier_L2 (μ := μ) (t := t)
+      (h := H.valueAtTime) (g := σ.process) (F := base)
+      H.valueAtTime_jointly_measurable σ.jointly_measurable
+      (fun n => (I.approximants n).toSimpleProcess.valueAtTime_jointly_measurable)
+      (by
+        obtain ⟨C, _, hC⟩ := H.valueAtTime_uniform_bounded hH.bounded
+        exact ⟨C, hC⟩)
+      hbase_int
+      (by
+        simpa only [base, ElementaryPredictableProcess.valueAtTime] using
+          I.integrand_L2_tendsto t ht)
+    refine {
+      approximants := approx
+      adapted := ?_
+      bounded := ?_
+      times_nonneg := ?_
+      integral_L2_tendsto := ?_
+      integrand_L2_tendsto := ?_
+      integral_error_integrable := ?_
+      integrand_error_integrable := ?_
+    }
+    · intro n
+      exact H.mergedProductProcess_adapted_BM
+        (I.approximants n).toSimpleProcess W.toBrownianMotion
+        hH.adapted (fun i => by
+          simpa only [W.filtration_eq] using
+            (I.approximants n).toSimpleProcess_adapted i)
+    · intro n
+      exact H.mergedProductProcess_bounded
+        (I.approximants n).toSimpleProcess hH.bounded
+        (I.approximants n).toSimpleProcess_bounded
+    · intro n
+      exact H.mergedProductProcess_nonneg_times
+        (I.approximants n).toSimpleProcess hH.times_nonneg
+        (I.approximants n).toSimpleProcess_times_nonneg
+    · have hconv := I.integralAgainst_approximants_L2_tendsto
+        H hH.bounded hH.times_nonneg t ht
+      simpa only [approx, StochasticIntegral.approximantIntegrator,
+        SimpleProcess.mergedProductProcess_stochasticIntegral_at] using hconv
+    · simpa only [approx, base,
+        SimpleProcess.mergedProductProcess_valueAtTime] using hmult.2
+    · intro n
+      simpa only [approx, StochasticIntegral.approximantIntegrator,
+        SimpleProcess.mergedProductProcess_stochasticIntegral_at] using
+        I.integralAgainst_approximant_sub_sq_integrable
+          H hH.bounded hH.times_nonneg n t ht
+    · intro n
+      simpa only [approx, base,
+        SimpleProcess.mergedProductProcess_valueAtTime] using hmult.1 n
 
 end TextbookStochasticIntegral
 
