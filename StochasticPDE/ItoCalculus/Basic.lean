@@ -6,6 +6,7 @@ Authors: ModularPhysics Contributors
 import Mathlib.MeasureTheory.Measure.MeasureSpace
 import Mathlib.MeasureTheory.Integral.Bochner.Basic
 import Mathlib.MeasureTheory.Integral.IntegrableOn
+import Mathlib.Probability.Process.Adapted
 
 /-!
 # Foundations for Itô Calculus
@@ -27,15 +28,27 @@ open MeasureTheory
 
 /-! ## Filtrations -/
 
-/-- A filtration is an increasing family of σ-algebras indexed by time. -/
-structure Filtration (Ω : Type*) [MeasurableSpace Ω] (ι : Type*) [Preorder ι] where
-  σ_algebra : ι → MeasurableSpace Ω
-  mono : ∀ s t : ι, s ≤ t → σ_algebra s ≤ σ_algebra t
-  le_ambient : ∀ t : ι, σ_algebra t ≤ ‹MeasurableSpace Ω›
+/-- The repository's filtration notation is a compatibility alias for
+Mathlib's standard filtration type. -/
+abbrev Filtration (Ω : Type*) [MeasurableSpace Ω] (ι : Type*) [Preorder ι] :=
+  MeasureTheory.Filtration ι (inferInstance : MeasurableSpace Ω)
 
 namespace Filtration
 
 variable {Ω : Type*} [MeasurableSpace Ω] {ι : Type*} [Preorder ι]
+
+/-- Compatibility accessor for the σ-algebra at time `t`. -/
+abbrev σ_algebra (F : Filtration Ω ι) (t : ι) : MeasurableSpace Ω := F t
+
+/-- Compatibility form of monotonicity with explicit endpoints. -/
+theorem mono (F : Filtration Ω ι) (s t : ι) (hst : s ≤ t) :
+    F.σ_algebra s ≤ F.σ_algebra t :=
+  MeasureTheory.Filtration.mono F hst
+
+/-- Compatibility accessor for containment in the ambient σ-algebra. -/
+theorem le_ambient (F : Filtration Ω ι) (t : ι) :
+    F.σ_algebra t ≤ (inferInstance : MeasurableSpace Ω) :=
+  MeasureTheory.Filtration.le F t
 
 /-- Right-continuous filtration -/
 def rightContinuous [TopologicalSpace ι] [OrderTopology ι]

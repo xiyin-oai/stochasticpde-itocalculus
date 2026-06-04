@@ -257,10 +257,10 @@ theorem simple_increment_L2 {F : Filtration Ω ℝ}
 
 /-! ## Stochastic integral increment L² bound -/
 
-/-- E[|SI(t) - SI(s)|²] ≤ Mσ² · (t - s) for ItoProcess with bounded diffusion. -/
+/-- E[|SI(t) - SI(s)|²] ≤ Mσ² · (t - s) for ItoProcessModel with bounded diffusion. -/
 theorem stoch_integral_increment_L2_bound {F : Filtration Ω ℝ}
     [IsProbabilityMeasure μ]
-    (X : ItoProcess F μ)
+    (X : ItoProcessModel F μ)
     {Mσ : ℝ} (hMσ : ∀ t ω, |X.diffusion t ω| ≤ Mσ)
     (s t : ℝ) (hs : 0 ≤ s) (hst : s ≤ t) :
     ∫ ω, (X.stoch_integral t ω - X.stoch_integral s ω)^2 ∂μ ≤
@@ -296,7 +296,7 @@ theorem stoch_integral_increment_L2_bound {F : Filtration Ω ℝ}
 /-- E[|X(t) - X(s)|²] ≤ C · (t - s) for bounded coefficients. -/
 theorem ito_process_increment_L2_bound {F : Filtration Ω ℝ}
     [IsProbabilityMeasure μ]
-    (X : ItoProcess F μ)
+    (X : ItoProcessModel F μ)
     {Mμ : ℝ} (hMμ : ∀ t ω, |X.drift t ω| ≤ Mμ)
     {Mσ : ℝ} (hMσ : ∀ t ω, |X.diffusion t ω| ≤ Mσ)
     (s t : ℝ) (hs : 0 ≤ s) (hst : s ≤ t) (hdt : t - s ≤ 1) :
@@ -408,7 +408,7 @@ theorem ito_process_increment_L2_bound {F : Filtration Ω ℝ}
 /-- The fourth moment of the stochastic integral increment is integrable. -/
 theorem stoch_integral_increment_L4_integrable {F : Filtration Ω ℝ}
     [IsProbabilityMeasure μ]
-    (X : ItoProcess F μ)
+    (X : ItoProcessModel F μ)
     {Mσ : ℝ} (hMσ : ∀ t ω, |X.diffusion t ω| ≤ Mσ)
     (s t : ℝ) (hs : 0 ≤ s) (hst : s ≤ t) :
     Integrable (fun ω => (X.stoch_integral t ω - X.stoch_integral s ω)^4) μ :=
@@ -419,7 +419,7 @@ theorem stoch_integral_increment_L4_integrable {F : Filtration Ω ℝ}
     stochastic integrals of bounded integrands. -/
 theorem stoch_integral_increment_L4_bound {F : Filtration Ω ℝ}
     [IsProbabilityMeasure μ]
-    (X : ItoProcess F μ)
+    (X : ItoProcessModel F μ)
     {Mσ : ℝ} (hMσ : ∀ t ω, |X.diffusion t ω| ≤ Mσ)
     (s t : ℝ) (hs : 0 ≤ s) (hst : s ≤ t) :
     ∫ ω, (X.stoch_integral t ω - X.stoch_integral s ω)^4 ∂μ ≤
@@ -429,7 +429,7 @@ theorem stoch_integral_increment_L4_bound {F : Filtration Ω ℝ}
 /-- E[|X(t) - X(s)|⁴] ≤ C · (t - s)² for bounded coefficients. -/
 theorem ito_process_increment_L4_bound {F : Filtration Ω ℝ}
     [IsProbabilityMeasure μ]
-    (X : ItoProcess F μ)
+    (X : ItoProcessModel F μ)
     {Mμ : ℝ} (hMμ : ∀ t ω, |X.drift t ω| ≤ Mμ)
     {Mσ : ℝ} (hMσ : ∀ t ω, |X.diffusion t ω| ≤ Mσ)
     (s t : ℝ) (hs : 0 ≤ s) (hst : s ≤ t) (hdt : t - s ≤ 1) :
@@ -866,7 +866,7 @@ private lemma c2_first_order_taylor_bound {g : ℝ → ℝ} (hg : ContDiff ℝ 2
 private lemma taylor_C2_bound_partition_term
     {Ω : Type*} [MeasurableSpace Ω] {μ : Measure Ω}
     {F : Filtration Ω ℝ}
-    (X : ItoProcess F μ)
+    (X : ItoProcessModel F μ)
     (f : ℝ → ℝ → ℝ)
     (hf_x : ∀ t, ContDiff ℝ 2 (fun x => f t x))
     {Mf'' : ℝ} (hMf''_nn : 0 ≤ Mf'')
@@ -1014,13 +1014,13 @@ Needed for the abstract Fatou squeeze in `taylor_remainder_L2_convergence`. -/
 
 /-- Process values are AEStronglyMeasurable (from adapted + sub-σ-algebra). -/
 lemma process_aesm {F : Filtration Ω ℝ}
-    (X : ItoProcess F μ) (t : ℝ) :
+    (X : ItoProcessModel F μ) (t : ℝ) :
     AEStronglyMeasurable (X.process t) μ :=
   ((X.process_adapted t).mono (F.le_ambient t) le_rfl).aestronglyMeasurable
 
 /-- SI values are AEStronglyMeasurable. -/
 private lemma si_aesm {F : Filtration Ω ℝ}
-    (X : ItoProcess F μ) (t : ℝ) (ht : 0 ≤ t) :
+    (X : ItoProcessModel F μ) (t : ℝ) (ht : 0 ≤ t) :
     AEStronglyMeasurable (X.stoch_integral t) μ :=
   X.stoch_integral_aestronglyMeasurable t ht
 
@@ -1029,7 +1029,7 @@ private lemma si_aesm {F : Filtration Ω ℝ}
     D⁴ is bounded and S⁴ is integrable from quartic bound. -/
 lemma process_increment_fourth_integrable {F : Filtration Ω ℝ}
     [IsProbabilityMeasure μ]
-    (X : ItoProcess F μ)
+    (X : ItoProcessModel F μ)
     {Mμ : ℝ} (hMμ : ∀ t ω, |X.drift t ω| ≤ Mμ)
     {Mσ : ℝ} (hMσ : ∀ t ω, |X.diffusion t ω| ≤ Mσ)
     (s t : ℝ) (hs : 0 ≤ s) (hst : s ≤ t) :
@@ -1112,7 +1112,7 @@ lemma process_increment_fourth_integrable {F : Filtration Ω ℝ}
 
 /-- Discrete QV sum is AEStronglyMeasurable. -/
 lemma discrete_qv_aesm {F : Filtration Ω ℝ}
-    (X : ItoProcess F μ) (t : ℝ) (n : ℕ) :
+    (X : ItoProcessModel F μ) (t : ℝ) (n : ℕ) :
     AEStronglyMeasurable (fun ω =>
       ∑ i : Fin (n + 1),
         (X.process ((↑(i : ℕ) + 1) * t / ↑(n + 1)) ω -
@@ -1126,14 +1126,14 @@ lemma discrete_qv_aesm {F : Filtration Ω ℝ}
 
 /-- QV is AEStronglyMeasurable (from integrability of diffusion_sq_integral). -/
 lemma qv_aesm {F : Filtration Ω ℝ} [IsProbabilityMeasure μ]
-    (X : ItoProcess F μ) (t : ℝ) (ht : 0 ≤ t) :
+    (X : ItoProcessModel F μ) (t : ℝ) (ht : 0 ≤ t) :
     AEStronglyMeasurable (fun ω => X.quadraticVariation t ω) μ :=
   (X.diffusion_sq_integral_integrable t ht).aestronglyMeasurable
 
 /-- QV² is integrable when diffusion is bounded (bounded + AEStronglyMeasurable on prob space). -/
 lemma qv_sq_integrable {F : Filtration Ω ℝ}
     [IsProbabilityMeasure μ]
-    (X : ItoProcess F μ)
+    (X : ItoProcessModel F μ)
     {Mσ : ℝ} (hMσ : ∀ t ω, |X.diffusion t ω| ≤ Mσ)
     (t : ℝ) (ht : 0 ≤ t) :
     Integrable (fun ω => (X.quadraticVariation t ω) ^ 2) μ := by
@@ -1150,7 +1150,7 @@ lemma qv_sq_integrable {F : Filtration Ω ℝ}
     integrable from quartic bounds. -/
 lemma discrete_qv_sq_integrable {F : Filtration Ω ℝ}
     [IsProbabilityMeasure μ]
-    (X : ItoProcess F μ)
+    (X : ItoProcessModel F μ)
     {Mμ : ℝ} (hMμ : ∀ t ω, |X.drift t ω| ≤ Mμ)
     {Mσ : ℝ} (hMσ : ∀ t ω, |X.diffusion t ω| ≤ Mσ)
     (t : ℝ) (ht : 0 < t) (n : ℕ) :
@@ -1202,7 +1202,7 @@ lemma discrete_qv_sq_integrable {F : Filtration Ω ℝ}
     Proof: (S-Q)² ≤ 2S² + 2Q², both integrable. -/
 lemma qv_diff_sq_integrable {F : Filtration Ω ℝ}
     [IsProbabilityMeasure μ]
-    (X : ItoProcess F μ)
+    (X : ItoProcessModel F μ)
     {Mμ : ℝ} (hMμ : ∀ t ω, |X.drift t ω| ≤ Mμ)
     {Mσ : ℝ} (hMσ : ∀ t ω, |X.diffusion t ω| ≤ Mσ)
     (t : ℝ) (ht : 0 < t) (n : ℕ) :
@@ -1240,7 +1240,7 @@ set_option maxHeartbeats 1600000 in
     **Proof**: tendsto_of_subseq_tendsto + abstract Fatou squeeze. -/
 theorem taylor_remainder_L2_convergence {F : Filtration Ω ℝ}
     [IsProbabilityMeasure μ]
-    (X : ItoProcess F μ)
+    (X : ItoProcessModel F μ)
     (f : ℝ → ℝ → ℝ)
     (hf_x : ∀ t, ContDiff ℝ 2 (fun x => f t x))
     {Mμ : ℝ} (_hMμ : ∀ t ω, |X.drift t ω| ≤ Mμ)

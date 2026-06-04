@@ -106,6 +106,11 @@ theorem toSimpleProcess_times_nonneg (H : ElementaryPredictableProcess F)
     0 ≤ H.toSimpleProcess.times i :=
   H.time_nonneg i
 
+/-- The time-indexed step function represented by an elementary predictable
+process. -/
+noncomputable def valueAtTime (H : ElementaryPredictableProcess F) (t : ℝ) (ω : Ω) : ℝ :=
+  H.toSimpleProcess.valueAtTime t ω
+
 /-- The stochastic integral of an elementary predictable process, delegated
 to the existing finite-sum implementation. -/
 noncomputable def stochasticIntegral_at (H : ElementaryPredictableProcess F)

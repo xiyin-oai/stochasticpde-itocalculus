@@ -315,7 +315,7 @@ theorem partitionTime_step {T : ℝ} {n : ℕ} (_hn : 0 < n) (i : ℕ) :
 
     We need n+1 partition points for n intervals. -/
 def itoPartitionProcess {F : Filtration Ω ℝ}
-    (X : ItoProcess F μ) (f : ℝ → ℝ → ℝ)
+    (X : ItoProcessModel F μ) (f : ℝ → ℝ → ℝ)
     (hf_x : ∀ t, ContDiff ℝ 2 (fun x => f t x))
     (T : ℝ) (hT : 0 < T) (n : ℕ) (hn : 0 < n) : SimpleProcess F where
   n := n + 1
@@ -343,7 +343,7 @@ needed for `ito_integral_martingale_setIntegral`. -/
 /-- The partition process values are BM.F-adapted.
     This is the adaptedness condition needed for the martingale theorem. -/
 theorem itoPartitionProcess_adapted {F : Filtration Ω ℝ}
-    (X : ItoProcess F μ)
+    (X : ItoProcessModel F μ)
     (f : ℝ → ℝ → ℝ) (hf_x : ∀ t, ContDiff ℝ 2 (fun x => f t x))
     (T : ℝ) (hT : 0 < T) (n : ℕ) (hn : 0 < n) :
     ∀ i : Fin (itoPartitionProcess X f hf_x T hT n hn).n,
@@ -368,7 +368,7 @@ theorem itoPartitionProcess_adapted {F : Filtration Ω ℝ}
 
 /-- The partition process values are bounded when f' and σ are bounded. -/
 theorem itoPartitionProcess_bounded {F : Filtration Ω ℝ}
-    (X : ItoProcess F μ)
+    (X : ItoProcessModel F μ)
     (f : ℝ → ℝ → ℝ)
     (hf_x : ∀ t, ContDiff ℝ 2 (fun x => f t x))
     (T : ℝ) (hT : 0 < T) (n : ℕ) (hn : 0 < n)
@@ -389,7 +389,7 @@ theorem itoPartitionProcess_bounded {F : Filtration Ω ℝ}
 
 /-- The partition process times are nonneg. -/
 theorem itoPartitionProcess_times_nonneg {F : Filtration Ω ℝ}
-    (X : ItoProcess F μ)
+    (X : ItoProcessModel F μ)
     (f : ℝ → ℝ → ℝ)
     (hf_x : ∀ t, ContDiff ℝ 2 (fun x => f t x))
     (T : ℝ) (hT : 0 < T) (n : ℕ) (hn : 0 < n) :
@@ -401,7 +401,7 @@ theorem itoPartitionProcess_times_nonneg {F : Filtration Ω ℝ}
 
 /-! ## Itô formula remainder
 
-The `itoRemainder` definition is imported from `ItoRemainderDef.lean`.
+The `itoRemainderModel` definition is imported from `ItoRemainderDef.lean`.
 Remainder integrability theorems are imported from `RemainderIntegrability.lean`. -/
 
 /-! ## Second derivative continuity -/
@@ -424,7 +424,7 @@ This is the mathematical core of the Itô formula proof, using
 /-- The QV weights ½f''(tᵢ, Xᵢ)σ²ᵢ are BM.F-adapted at partition times.
     This is needed to apply `weighted_qv_L2_convergence`. -/
 theorem ito_qv_weights_adapted {F : Filtration Ω ℝ}
-    (X : ItoProcess F μ) (f : ℝ → ℝ → ℝ)
+    (X : ItoProcessModel F μ) (f : ℝ → ℝ → ℝ)
     (hf_x : ∀ t, ContDiff ℝ 2 (fun x => f t x))
     (t : ℝ) (n : ℕ) :
     ∀ i : Fin (n + 1),
@@ -457,7 +457,7 @@ theorem ito_qv_weights_adapted {F : Filtration Ω ℝ}
 /-- The QV weights ½f''(tᵢ, Xᵢ)σ²ᵢ are uniformly bounded.
     Bound: |g| ≤ ½ · |Mf| · Mσ² where Mf bounds |f''| and Mσ bounds |σ|. -/
 theorem ito_qv_weights_bounded {F : Filtration Ω ℝ}
-    (X : ItoProcess F μ) (f : ℝ → ℝ → ℝ)
+    (X : ItoProcessModel F μ) (f : ℝ → ℝ → ℝ)
     {Mf : ℝ} (hMf : ∀ t x, |deriv (deriv (fun x => f t x)) x| ≤ Mf)
     {Mσ : ℝ} (hMσ : ∀ t ω, |X.diffusion t ω| ≤ Mσ)
     (t : ℝ) (n : ℕ) :
@@ -496,7 +496,7 @@ theorem ito_qv_weights_bounded {F : Filtration Ω ℝ}
     This is the primary analytical content of the Itô formula. -/
 theorem ito_weighted_qv_convergence {F : Filtration Ω ℝ}
     [IsProbabilityMeasure μ]
-    (X : ItoProcess F μ) (f : ℝ → ℝ → ℝ)
+    (X : ItoProcessModel F μ) (f : ℝ → ℝ → ℝ)
     (hf_x : ∀ t, ContDiff ℝ 2 (fun x => f t x))
     (hdiff_bdd : ∃ M : ℝ, ∀ t ω, |X.diffusion t ω| ≤ M)
     (hf_xx_bdd : ∃ M : ℝ, ∀ t x, |deriv (deriv (fun x => f t x)) x| ≤ M)
@@ -538,7 +538,7 @@ Define: M_n(u) = Σᵢ f'ₓ(tᵢ, X_{tᵢ}) · [SI(min(tᵢ₊₁, u)) - SI(min
 follows term-by-term from SI being a martingale and f'(X_{tᵢ}) being F_{tᵢ}-adapted,
 via `stoch_integral_martingale` + `integral_mul_eq_zero_of_setIntegral_eq_zero`.
 
-**L² convergence**: M_n(u) → itoRemainder(u) in L² as mesh → 0.
+**L² convergence**: M_n(u) → itoRemainderModel(u) in L² as mesh → 0.
 The error decomposes as:
 - Riemann sum errors for ∂_t f and f'·μ (bounded integrands, mesh → 0)
 - Weighted QV error: Σ ½f''·(ΔX)² → ∫ ½f''·σ² ds (QV convergence)
@@ -551,7 +551,7 @@ None of these require σ-continuity in time. -/
     M_n(u, ω) = Σᵢ f'ₓ(tᵢ, X_{tᵢ}(ω)) · [SI(min(tᵢ₊₁, u), ω) - SI(min(tᵢ, u), ω)]
     where tᵢ = i · T / (n+1). -/
 def siIncrementApprox {F : Filtration Ω ℝ}
-    (X : ItoProcess F μ) (f : ℝ → ℝ → ℝ)
+    (X : ItoProcessModel F μ) (f : ℝ → ℝ → ℝ)
     (T : ℝ) (n : ℕ) (u : ℝ) (ω : Ω) : ℝ :=
   ∑ i : Fin (n + 1),
     deriv (fun x => f (↑(i : ℕ) * T / ↑(n + 1)) x)
@@ -562,7 +562,7 @@ def siIncrementApprox {F : Filtration Ω ℝ}
 /-- The SI-increment approximation at time `u` is `F_u`-measurable. -/
 theorem si_increment_adapted {F : Filtration Ω ℝ}
     [IsProbabilityMeasure μ]
-    (X : ItoProcess F μ) (f : ℝ → ℝ → ℝ)
+    (X : ItoProcessModel F μ) (f : ℝ → ℝ → ℝ)
     (hf_x : ∀ t, ContDiff ℝ 2 (fun x => f t x))
     (T : ℝ) (hT : 0 ≤ T) (n : ℕ) (u : ℝ) (hu : 0 ≤ u) :
     @Measurable Ω ℝ (F.σ_algebra u) _ (siIncrementApprox X f T n u) := by
@@ -619,7 +619,7 @@ theorem si_increment_adapted {F : Filtration Ω ℝ}
     (L²-integrable hence L¹ on probability space). The finite sum is integrable. -/
 theorem si_increment_integrable {F : Filtration Ω ℝ}
     [IsProbabilityMeasure μ]
-    (X : ItoProcess F μ) (f : ℝ → ℝ → ℝ)
+    (X : ItoProcessModel F μ) (f : ℝ → ℝ → ℝ)
     (hf_x : ∀ t, ContDiff ℝ 2 (fun x => f t x))
     (hf_x_bdd : ∃ M : ℝ, ∀ t x, |deriv (fun x => f t x) x| ≤ M)
     (T : ℝ) (_hT : 0 ≤ T) (n : ℕ) (u : ℝ) (hu : 0 ≤ u) :
@@ -647,32 +647,32 @@ theorem si_increment_integrable {F : Filtration Ω ℝ}
     (ae_of_all _ fun ω => by
       rw [Real.norm_eq_abs]; exact hMf' _ _)
 
-/-- The squared difference (M_n(u) - itoRemainder(u))² is integrable.
+/-- The squared difference (M_n(u) - itoRemainderModel(u))² is integrable.
     Follows from (a-b)² ≤ 2a²+2b², both terms being integrable. -/
 theorem si_increment_diff_sq_integrable {F : Filtration Ω ℝ}
     [IsProbabilityMeasure μ]
-    (X : ItoProcess F μ) (f : ℝ → ℝ → ℝ)
+    (X : ItoProcessModel F μ) (f : ℝ → ℝ → ℝ)
     (hf_x : ∀ t, ContDiff ℝ 2 (fun x => f t x))
     (hf_x_bdd : ∃ M : ℝ, ∀ t x, |deriv (fun x => f t x) x| ≤ M)
     (T : ℝ) (hT : 0 ≤ T) (n : ℕ) (u : ℝ) (hu : 0 ≤ u)
-    (hrem_int : Integrable (itoRemainder X f u) μ)
-    (hrem_sq_int : Integrable (fun ω => (itoRemainder X f u ω)^2) μ) :
-    Integrable (fun ω => (siIncrementApprox X f T n u ω - itoRemainder X f u ω) ^ 2) μ := by
+    (hrem_int : Integrable (itoRemainderModel X f u) μ)
+    (hrem_sq_int : Integrable (fun ω => (itoRemainderModel X f u ω)^2) μ) :
+    Integrable (fun ω => (siIncrementApprox X f T n u ω - itoRemainderModel X f u ω) ^ 2) μ := by
   -- (a - b)² ≤ 2a² + 2b²
   have hM_int := si_increment_integrable X f hf_x hf_x_bdd T hT n u hu
   have hdiff_int := hM_int.sub hrem_int
   -- Need AEStronglyMeasurable for the square
   have hasm : AEStronglyMeasurable
-      (fun ω => (siIncrementApprox X f T n u ω - itoRemainder X f u ω) ^ 2) μ :=
+      (fun ω => (siIncrementApprox X f T n u ω - itoRemainderModel X f u ω) ^ 2) μ :=
     (hdiff_int.aestronglyMeasurable.mul hdiff_int.aestronglyMeasurable).congr
       (ae_of_all _ fun ω => by
-        show (siIncrementApprox X f T n u ω - itoRemainder X f u ω) *
-          (siIncrementApprox X f T n u ω - itoRemainder X f u ω) =
-          (siIncrementApprox X f T n u ω - itoRemainder X f u ω) ^ 2
+        show (siIncrementApprox X f T n u ω - itoRemainderModel X f u ω) *
+          (siIncrementApprox X f T n u ω - itoRemainderModel X f u ω) =
+          (siIncrementApprox X f T n u ω - itoRemainderModel X f u ω) ^ 2
         ring)
   -- Use MemLp 2 approach: show M_n ∈ L² and R ∈ L², then difference ∈ L²
-  -- itoRemainder ∈ L²
-  have hR_memLp : MemLp (itoRemainder X f u) 2 μ :=
+  -- itoRemainderModel ∈ L²
+  have hR_memLp : MemLp (itoRemainderModel X f u) 2 μ :=
     (memLp_two_iff_integrable_sq hrem_int.aestronglyMeasurable).mpr hrem_sq_int
   -- Suffices to show siIncrementApprox ∈ L²
   suffices hM_memLp : MemLp (siIncrementApprox X f T n u) 2 μ by
@@ -745,7 +745,7 @@ theorem si_increment_diff_sq_integrable {F : Filtration Ω ℝ}
     `integral_mul_eq_zero_of_setIntegral_eq_zero`. -/
 private lemma setIntegral_adapted_mul_si_increment_eq_zero
     {F : Filtration Ω ℝ} [IsProbabilityMeasure μ]
-    (X : ItoProcess F μ)
+    (X : ItoProcessModel F μ)
     (g : Ω → ℝ) (τ s t : ℝ) (hτ : 0 ≤ τ) (hτs : τ ≤ s) (hst : s ≤ t)
     (hg_meas : @Measurable Ω ℝ (F.σ_algebra τ) _ g)
     (hg_bdd : ∃ C : ℝ, ∀ ω, |g ω| ≤ C)
@@ -793,7 +793,7 @@ private lemma setIntegral_adapted_mul_si_increment_eq_zero
     - v < tᵢ ≤ u: use helper with F_{tᵢ} and A promoted via F.mono. -/
 theorem si_increment_martingale_property {F : Filtration Ω ℝ}
     [IsProbabilityMeasure μ]
-    (X : ItoProcess F μ) (f : ℝ → ℝ → ℝ)
+    (X : ItoProcessModel F μ) (f : ℝ → ℝ → ℝ)
     (hf_x : ∀ t, ContDiff ℝ 2 (fun x => f t x))
     (hf_x_bdd : ∃ M : ℝ, ∀ t x, |deriv (fun x => f t x) x| ≤ M)
     (T : ℝ) (_hT : 0 < T) (n : ℕ)
@@ -942,7 +942,7 @@ plus Cauchy-Schwarz for the drift and Itô isometry for the stochastic integral.
     Then: (a+b)² ≤ 2a² + 2b², with Cauchy-Schwarz for drift and Itô isometry for SI. -/
 theorem process_L2_increment_bound {F : Filtration Ω ℝ}
     [IsProbabilityMeasure μ]
-    (X : ItoProcess F μ)
+    (X : ItoProcessModel F μ)
     {Mμ : ℝ} (hMμ : ∀ t ω, |X.drift t ω| ≤ Mμ)
     {Mσ : ℝ} (hMσ : ∀ t ω, |X.diffusion t ω| ≤ Mσ)
     {T : ℝ} (s t : ℝ) (hs : 0 ≤ s) (hst : s ≤ t) (ht_le : t ≤ T) :
@@ -1091,7 +1091,7 @@ theorem process_L2_increment_bound {F : Filtration Ω ℝ}
 
 /-! ### Error decomposition for L² convergence
 
-The error siIncrementApprox(u) - itoRemainder(u) decomposes via the telescope
+The error siIncrementApprox(u) - itoRemainderModel(u) decomposes via the telescope
 identity f(u,X_u) - f(0,X_0) = Σ [spatial + time changes], combined with Taylor
 expansion of the spatial changes into:
 
@@ -1173,7 +1173,7 @@ private lemma error_decomp_algebra
     SI - Rem = (int_a - S1) + (int_b - S2) + (int_c - S3) - S4 := by
   linarith
 
-/-- The error identity: siIncrementApprox(u) - itoRemainder(u) equals
+/-- The error identity: siIncrementApprox(u) - itoRemainderModel(u) equals
     the sum of time-Riemann + drift-Riemann + QV errors minus the Taylor remainder.
 
     This follows from the telescope identity
@@ -1184,7 +1184,7 @@ private lemma error_decomp_algebra
     which holds a.e. in ω. -/
 private lemma ito_error_decomposition {F : Filtration Ω ℝ}
     [IsProbabilityMeasure μ]
-    (X : ItoProcess F μ) (f : ℝ → ℝ → ℝ)
+    (X : ItoProcessModel F μ) (f : ℝ → ℝ → ℝ)
     (_hf_x : ∀ t, ContDiff ℝ 2 (fun x => f t x))
     (T : ℝ) (hT : 0 < T) (n : ℕ) (u : ℝ) (hu : 0 ≤ u) (huT : u ≤ T)
     (hint_t : ∀ᵐ ω ∂μ, IntegrableOn
@@ -1196,7 +1196,7 @@ private lemma ito_error_decomposition {F : Filtration Ω ℝ}
       (fun s => (1 : ℝ) / 2 * deriv (deriv (fun x => f s x)) (X.process s ω) *
         (X.diffusion s ω) ^ 2) (Set.Icc 0 u) volume) :
     ∀ᵐ ω ∂μ,
-    (siIncrementApprox X f T n u ω - itoRemainder X f u ω)^2 ≤
+    (siIncrementApprox X f T n u ω - itoRemainderModel X f u ω)^2 ≤
     4 * ((∫ s in Set.Icc 0 u,
         deriv (fun t => f t (X.process s ω)) s ∂volume -
       ∑ i : Fin (n + 1),
@@ -1284,7 +1284,7 @@ private lemma ito_error_decomposition {F : Filtration Ω ℝ}
          X.process (min (↑(i : ℕ) * T / ↑(n + 1)) u) ω) ^ 2) with hE4_def
   -- Step 1: The error equals E1 + E2 + E3 - E4
   -- (From telescope identity + Taylor expansion + integral_form)
-  suffices h_ident : siIncrementApprox X f T n u ω - itoRemainder X f u ω =
+  suffices h_ident : siIncrementApprox X f T n u ω - itoRemainderModel X f u ω =
       E1 + E2 + E3 - E4 by
     -- Step 2: Apply four-term Cauchy-Schwarz inequality
     rw [h_ident]
@@ -1343,8 +1343,8 @@ private lemma ito_error_decomposition {F : Filtration Ω ℝ}
     simp only [Pi.add_apply] at h12 h123
     linarith
   -- Step 5: The identity follows from error_decomp_algebra
-  -- We need: h_rem (itoRemainder unfolds) and h_sum (combined sum telescopes)
-  have h_rem : itoRemainder X f u ω = f u (X.process u ω) - f 0 (X.process 0 ω) -
+  -- We need: h_rem (itoRemainderModel unfolds) and h_sum (combined sum telescopes)
+  have h_rem : itoRemainderModel X f u ω = f u (X.process u ω) - f 0 (X.process 0 ω) -
     ∫ s in Set.Icc 0 u,
       (deriv (fun t => f t (X.process s ω)) s +
        deriv (fun x => f s x) (X.process s ω) * X.drift s ω +
@@ -1439,7 +1439,7 @@ private lemma ito_error_decomposition {F : Filtration Ω ℝ}
     The capped partition `min(iΔ, u)` sums match uncapped for `i < j*`,
     the `j*`-th term gives `(X(u) - X(bdy_pt))²`, and terms beyond vanish. -/
 private lemma capped_qv_le_uncapped {F : Filtration Ω ℝ}
-    (X : ItoProcess F μ) (T : ℝ) (hT : 0 < T) (n : ℕ) (u : ℝ) (hu : 0 ≤ u) (_huT : u ≤ T)
+    (X : ItoProcessModel F μ) (T : ℝ) (hT : 0 < T) (n : ℕ) (u : ℝ) (hu : 0 ≤ u) (_huT : u ≤ T)
     (ω : Ω) :
     ∑ i : Fin (n + 1),
       (X.process (min ((↑(i : ℕ) + 1) * T / ↑(n + 1)) u) ω -
@@ -1560,7 +1560,7 @@ private lemma capped_qv_le_uncapped {F : Filtration Ω ℝ}
 
 /-- Capped discrete QV sum is AEStronglyMeasurable. -/
 lemma capped_discrete_qv_aesm {F : Filtration Ω ℝ}
-    (X : ItoProcess F μ) (T : ℝ) (n : ℕ) (u : ℝ) :
+    (X : ItoProcessModel F μ) (T : ℝ) (n : ℕ) (u : ℝ) :
     AEStronglyMeasurable (fun ω =>
       ∑ i : Fin (n + 1),
         (X.process (min ((↑(i : ℕ) + 1) * T / ↑(n + 1)) u) ω -
@@ -1576,7 +1576,7 @@ lemma capped_discrete_qv_aesm {F : Filtration Ω ℝ}
     Proof: (a-b)² ≤ 2a²+2b², Cauchy-Schwarz for sum², quartic bounds. -/
 lemma capped_qv_diff_sq_integrable {F : Filtration Ω ℝ}
     [IsProbabilityMeasure μ]
-    (X : ItoProcess F μ)
+    (X : ItoProcessModel F μ)
     {Mμ : ℝ} (hMμ : ∀ t ω, |X.drift t ω| ≤ Mμ)
     {Mσ : ℝ} (hMσ : ∀ t ω, |X.diffusion t ω| ≤ Mσ)
     (T : ℝ) (hT : 0 < T) (n : ℕ)
@@ -1652,7 +1652,7 @@ private lemma integral_sq_le_of_eq_add
 
 set_option maxHeartbeats 3200000 in
 /-- The SI-increment approximation converges to the Itô formula remainder in L².
-    Error decomposition: M_n(u) - itoRemainder(u) consists of:
+    Error decomposition: M_n(u) - itoRemainderModel(u) consists of:
     1. [∫ ∂_t f ds - Σ time_terms] (time Riemann error)
     2. [∫ f'·μ ds - Σ f'·ΔD] (drift Riemann error)
     3. [∫ ½f''σ² ds - Σ ½f''·(ΔX)²] (weighted QV error)
@@ -1664,7 +1664,7 @@ set_option maxHeartbeats 3200000 in
     bound by integrable dominator, apply Fatou squeeze. -/
 theorem si_increment_L2_convergence {F : Filtration Ω ℝ}
     [IsProbabilityMeasure μ]
-    (X : ItoProcess F μ) (f : ℝ → ℝ → ℝ)
+    (X : ItoProcessModel F μ) (f : ℝ → ℝ → ℝ)
     (hf_t : ∀ x, Differentiable ℝ (fun t => f t x))
     (hf_x : ∀ t, ContDiff ℝ 2 (fun x => f t x))
     (hdiff_bdd : ∃ M : ℝ, ∀ t ω, |X.diffusion t ω| ≤ M)
@@ -1677,10 +1677,10 @@ theorem si_increment_L2_convergence {F : Filtration Ω ℝ}
     (hf''_cont : Continuous (fun p : ℝ × ℝ => deriv (deriv (fun x => f p.1 x)) p.2))
     (T : ℝ) (hT : 0 < T)
     (u : ℝ) (hu : 0 ≤ u) (huT : u ≤ T)
-    (hrem_int : Integrable (itoRemainder X f u) μ)
-    (hrem_sq_int : Integrable (fun ω => (itoRemainder X f u ω)^2) μ) :
+    (hrem_int : Integrable (itoRemainderModel X f u) μ)
+    (hrem_sq_int : Integrable (fun ω => (itoRemainderModel X f u ω)^2) μ) :
     Filter.Tendsto
-      (fun n => ∫ ω, (siIncrementApprox X f T n u ω - itoRemainder X f u ω)^2 ∂μ)
+      (fun n => ∫ ω, (siIncrementApprox X f T n u ω - itoRemainderModel X f u ω)^2 ∂μ)
       atTop (nhds 0) := by
   -- Extract explicit bounds
   obtain ⟨Mσ, hMσ⟩ := hdiff_bdd
@@ -3185,7 +3185,7 @@ theorem si_increment_L2_convergence {F : Filtration Ω ℝ}
   -- (4) f_k → 0 a.e.: error² → 0 along the sub-subsequence
   · -- Step 1: Get error decomposition for ALL k simultaneously
     have h_decomp_all : ∀ᵐ ω ∂μ, ∀ k,
-        (siIncrementApprox X f T (ns (ms k)) u ω - itoRemainder X f u ω)^2 ≤
+        (siIncrementApprox X f T (ns (ms k)) u ω - itoRemainderModel X f u ω)^2 ≤
         4 * ((∫ s in Set.Icc 0 u,
             deriv (fun t => f t (X.process s ω)) s ∂volume -
           ∑ i : Fin (ns (ms k) + 1),
@@ -4045,7 +4045,7 @@ Combines SI-increment approximation with L² limit infrastructure via
     `martingale_setIntegral_eq_of_L2_limit`, the property transfers to the limit. -/
 theorem ito_formula_martingale {F : Filtration Ω ℝ}
     [IsProbabilityMeasure μ]
-    (X : ItoProcess F μ)
+    (X : ItoProcessModel F μ)
     (f : ℝ → ℝ → ℝ)
     (hf_t : ∀ x, Differentiable ℝ (fun t => f t x))
     (hf_x : ∀ t, ContDiff ℝ 2 (fun x => f t x))
@@ -4062,11 +4062,11 @@ theorem ito_formula_martingale {F : Filtration Ω ℝ}
     (hf'_cont : Continuous (fun p : ℝ × ℝ => deriv (fun x => f p.1 x) p.2))
     (hf''_cont : Continuous (fun p : ℝ × ℝ => deriv (deriv (fun x => f p.1 x)) p.2))
     -- Integrability of the remainder (verified by caller using boundedness of f, drift, etc.)
-    (hrem_int : ∀ t', 0 ≤ t' → Integrable (itoRemainder X f t') μ)
-    (hrem_sq_int : ∀ t', 0 ≤ t' → Integrable (fun ω => (itoRemainder X f t' ω)^2) μ) :
+    (hrem_int : ∀ t', 0 ≤ t' → Integrable (itoRemainderModel X f t') μ)
+    (hrem_sq_int : ∀ t', 0 ≤ t' → Integrable (fun ω => (itoRemainderModel X f t' ω)^2) μ) :
     ∀ s t : ℝ, 0 ≤ s → s ≤ t →
       ∀ A : Set Ω, @MeasurableSet Ω (F.σ_algebra s) A →
-      ∫ ω in A, itoRemainder X f t ω ∂μ = ∫ ω in A, itoRemainder X f s ω ∂μ := by
+      ∫ ω in A, itoRemainderModel X f t ω ∂μ = ∫ ω in A, itoRemainderModel X f s ω ∂μ := by
   intro s t hs hst A hA
   -- Handle the trivial case s = t
   by_cases hst_eq : s = t
@@ -4074,16 +4074,16 @@ theorem ito_formula_martingale {F : Filtration Ω ℝ}
   have hst_lt : s < t := lt_of_le_of_ne hst hst_eq
   have ht_pos : 0 < t := lt_of_le_of_lt hs hst_lt
   -- Apply martingale_setIntegral_eq_of_L2_limit with:
-  --   M := itoRemainder X f
+  --   M := itoRemainderModel X f
   --   M_n n := siIncrementApprox X f t n  (partition of [0, t])
   exact martingale_setIntegral_eq_of_L2_limit
-    -- Integrability of itoRemainder at s and t
+    -- Integrability of itoRemainderModel at s and t
     (hrem_int s hs)
     (hrem_int t ht_pos.le)
     -- Integrability of M_n at s and t
     (fun n => si_increment_integrable X f hf_x hf_x_bdd t ht_pos.le n s hs)
     (fun n => si_increment_integrable X f hf_x hf_x_bdd t ht_pos.le n t ht_pos.le)
-    -- Square-integrability of (M_n - itoRemainder) at s and t
+    -- Square-integrability of (M_n - itoRemainderModel) at s and t
     (fun n => si_increment_diff_sq_integrable X f hf_x hf_x_bdd t ht_pos.le n s hs
       (hrem_int s hs) (hrem_sq_int s hs))
     (fun n => si_increment_diff_sq_integrable X f hf_x hf_x_bdd t ht_pos.le n t ht_pos.le
@@ -4109,7 +4109,7 @@ almost-everywhere convergent subsequence and completeness of the filtration
 then identify the remainder as an `F_t`-measurable random variable. -/
 theorem itoRemainder_adapted {F : Filtration Ω ℝ}
     [IsProbabilityMeasure μ]
-    (X : ItoProcess F μ)
+    (X : ItoProcessModel F μ)
     (f : ℝ → ℝ → ℝ)
     (hf_t : ∀ x, Differentiable ℝ (fun t => f t x))
     (hf_x : ∀ t, ContDiff ℝ 2 (fun x => f t x))
@@ -4121,15 +4121,15 @@ theorem itoRemainder_adapted {F : Filtration Ω ℝ}
     (hf_t_cont : Continuous (fun p : ℝ × ℝ => deriv (fun t => f t p.2) p.1))
     (hf'_cont : Continuous (fun p : ℝ × ℝ => deriv (fun x => f p.1 x) p.2))
     (hf''_cont : Continuous (fun p : ℝ × ℝ => deriv (deriv (fun x => f p.1 x)) p.2))
-    (hrem_int : ∀ t, 0 ≤ t → Integrable (itoRemainder X f t) μ)
+    (hrem_int : ∀ t, 0 ≤ t → Integrable (itoRemainderModel X f t) μ)
     (hrem_sq_int : ∀ t, 0 ≤ t →
-      Integrable (fun ω => (itoRemainder X f t ω)^2) μ)
+      Integrable (fun ω => (itoRemainderModel X f t ω)^2) μ)
     (u : ℝ) (hu : 0 ≤ u) :
-    @Measurable Ω ℝ (F.σ_algebra u) _ (itoRemainder X f u) := by
+    @Measurable Ω ℝ (F.σ_algebra u) _ (itoRemainderModel X f u) := by
   rcases hu.eq_or_lt with rfl | hu_pos
-  · have hzero : itoRemainder X f 0 = fun _ => 0 := by
+  · have hzero : itoRemainderModel X f 0 = fun _ => 0 := by
       funext ω
-      unfold itoRemainder
+      unfold itoRemainderModel
       have hmeas_zero : volume.restrict (Set.Icc (0 : ℝ) 0) = 0 := by
         rw [Measure.restrict_eq_zero, Set.Icc_self]
         simp
@@ -4142,7 +4142,7 @@ theorem itoRemainder_adapted {F : Filtration Ω ℝ}
       hf_t_cont hf'_cont hf''_cont u hu_pos u hu le_rfl
       (hrem_int u hu) (hrem_sq_int u hu)
     have hint : ∀ n, Integrable
-        (fun ω => (siIncrementApprox X f u n u ω - itoRemainder X f u ω)^2) μ :=
+        (fun ω => (siIncrementApprox X f u n u ω - itoRemainderModel X f u ω)^2) μ :=
       fun n => si_increment_diff_sq_integrable X f hf_x hf_x_bdd
         u hu n u hu (hrem_int u hu) (hrem_sq_int u hu)
     have happ_asm : ∀ n, AEStronglyMeasurable (siIncrementApprox X f u n u) μ :=
@@ -4156,7 +4156,7 @@ theorem itoRemainder_adapted {F : Filtration Ω ℝ}
 /-- Textbook martingale object carried by the Itô remainder. -/
 noncomputable def itoFormulaMartingaleOfBounds {F : Filtration Ω ℝ}
     [IsProbabilityMeasure μ]
-    (X : ItoProcess F μ)
+    (X : ItoProcessModel F μ)
     (f : ℝ → ℝ → ℝ)
     (hf_t : ∀ x, Differentiable ℝ (fun t => f t x))
     (hf_x : ∀ t, ContDiff ℝ 2 (fun x => f t x))
@@ -4173,19 +4173,19 @@ noncomputable def itoFormulaMartingaleOfBounds {F : Filtration Ω ℝ}
   have hX0 : Integrable (X.process 0) μ :=
     integrable_of_sq_integrable
       ((X.process_adapted 0).mono (F.le_ambient 0) le_rfl).aestronglyMeasurable hX0_sq
-  have hrem_int : ∀ t, 0 ≤ t → Integrable (itoRemainder X f t) μ :=
+  have hrem_int : ∀ t, 0 ≤ t → Integrable (itoRemainderModel X f t) μ :=
     fun t ht => itoRemainder_integrable X f hf_t hf_x
       hf_x_bdd.choose_spec hf_t_bdd.choose_spec hf_xx_bdd.choose_spec
       hdrift_bdd.choose_spec hdiff_bdd.choose_spec
       hf_t_cont hf'_cont hf''_cont hX0 t ht
   have hrem_sq_int : ∀ t, 0 ≤ t →
-      Integrable (fun ω => (itoRemainder X f t ω)^2) μ :=
+      Integrable (fun ω => (itoRemainderModel X f t ω)^2) μ :=
     fun t ht => itoRemainder_sq_integrable X f hf_t hf_x
       hf_x_bdd.choose_spec hf_t_bdd.choose_spec hf_xx_bdd.choose_spec
       hdrift_bdd.choose_spec hdiff_bdd.choose_spec
       hf_t_cont hf'_cont hf''_cont hX0_sq t ht
   exact {
-    process := itoRemainder X f
+    process := itoRemainderModel X f
     adapted := fun t ht => itoRemainder_adapted X f hf_t hf_x
       hdiff_bdd hdrift_bdd hf_x_bdd hf_xx_bdd hf_t_bdd
       hf_t_cont hf'_cont hf''_cont hrem_int hrem_sq_int t ht
@@ -4200,7 +4200,7 @@ noncomputable def itoFormulaMartingaleOfBounds {F : Filtration Ω ℝ}
     boundedness and square-integrable initial data. -/
 theorem ito_formula_martingale_of_bounds {F : Filtration Ω ℝ}
     [IsProbabilityMeasure μ]
-    (X : ItoProcess F μ)
+    (X : ItoProcessModel F μ)
     (f : ℝ → ℝ → ℝ)
     (hf_t : ∀ x, Differentiable ℝ (fun t => f t x))
     (hf_x : ∀ t, ContDiff ℝ 2 (fun x => f t x))
@@ -4215,17 +4215,17 @@ theorem ito_formula_martingale_of_bounds {F : Filtration Ω ℝ}
     (hX0_sq : Integrable (fun ω => (X.process 0 ω) ^ 2) μ) :
     ∀ s t : ℝ, 0 ≤ s → s ≤ t →
       ∀ A : Set Ω, @MeasurableSet Ω (F.σ_algebra s) A →
-      ∫ ω in A, itoRemainder X f t ω ∂μ = ∫ ω in A, itoRemainder X f s ω ∂μ := by
+      ∫ ω in A, itoRemainderModel X f t ω ∂μ = ∫ ω in A, itoRemainderModel X f s ω ∂μ := by
   have hX0 : Integrable (X.process 0) μ :=
     integrable_of_sq_integrable
       ((X.process_adapted 0).mono (F.le_ambient 0) le_rfl).aestronglyMeasurable hX0_sq
-  have hrem_int : ∀ t', 0 ≤ t' → Integrable (itoRemainder X f t') μ :=
+  have hrem_int : ∀ t', 0 ≤ t' → Integrable (itoRemainderModel X f t') μ :=
     fun t' ht' => itoRemainder_integrable X f hf_t hf_x
       hf_x_bdd.choose_spec hf_t_bdd.choose_spec hf_xx_bdd.choose_spec
       hdrift_bdd.choose_spec hdiff_bdd.choose_spec
       hf_t_cont hf'_cont hf''_cont hX0 t' ht'
   have hrem_sq_int : ∀ t', 0 ≤ t' →
-      Integrable (fun ω => (itoRemainder X f t' ω)^2) μ :=
+      Integrable (fun ω => (itoRemainderModel X f t' ω)^2) μ :=
     fun t' ht' => itoRemainder_sq_integrable X f hf_t hf_x
       hf_x_bdd.choose_spec hf_t_bdd.choose_spec hf_xx_bdd.choose_spec
       hdrift_bdd.choose_spec hdiff_bdd.choose_spec
@@ -4253,9 +4253,9 @@ initial condition and identity parts. This is the main entry point. -/
     **Hypotheses**: Beyond C² regularity of f, we need boundedness of derivatives
     and coefficients. These ensure integrability of the remainder and convergence
     of the approximation scheme. -/
-theorem ito_formula {F : Filtration Ω ℝ}
+theorem ito_formula_model {F : Filtration Ω ℝ}
     [IsProbabilityMeasure μ]
-    (X : ItoProcess F μ)
+    (X : ItoProcessModel F μ)
     (f : ℝ → ℝ → ℝ)
     (hf_t : ∀ x, Differentiable ℝ (fun t => f t x))
     (hf_x : ∀ t, ContDiff ℝ 2 (fun x => f t x))
@@ -4290,10 +4290,10 @@ theorem ito_formula {F : Filtration Ω ℝ}
           ∂volume) +
         stoch_int t ω) := by
   -- The stochastic integral is the Itô remainder
-  refine ⟨itoRemainder X f, ?_, ?_, ?_⟩
-  · -- (i) Initial condition: itoRemainder at t=0 is 0
+  refine ⟨itoRemainderModel X f, ?_, ?_, ?_⟩
+  · -- (i) Initial condition: itoRemainderModel at t=0 is 0
     filter_upwards with ω
-    unfold itoRemainder
+    unfold itoRemainderModel
     have hmeas_zero : (volume.restrict (Set.Icc (0 : ℝ) 0)) = 0 := by
       rw [Measure.restrict_eq_zero, Set.Icc_self]; simp
     rw [hmeas_zero, integral_zero_measure]
@@ -4301,10 +4301,10 @@ theorem ito_formula {F : Filtration Ω ℝ}
   · -- (ii) Martingale property: from ito_formula_martingale
     exact ito_formula_martingale_of_bounds X f hf_t hf_x hdiff_bdd
       hdrift_bdd hf_x_bdd hf_xx_bdd hf_t_bdd hf_t_cont hf'_cont hf''_cont hX0_sq
-  · -- (iii) Itô's formula: by definition of itoRemainder
+  · -- (iii) Itô's formula: by definition of itoRemainderModel
     intro t ht
     filter_upwards with ω
-    unfold itoRemainder
+    unfold itoRemainderModel
     ring
 
 end SPDE

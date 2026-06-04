@@ -8,10 +8,11 @@ import StochasticPDE.ItoCalculus.ItoRemainderDef
 import StochasticPDE.ItoCalculus.ItoFormulaProof
 
 /-!
-# Ito Formula Core Bridge
+# Legacy Itô Formula Core Bridge
 
-The textbook-facing Itô formula statement and compatibility theorems that
-apply the proof to the split `ItoProcessCore` assumption bundles.
+Compatibility theorems applying the analytic proof to the older split
+`ItoProcessCore` assumption bundles. New developments should use
+`ItoProcess.lean` and `ItoFormula.lean`.
 -/
 
 namespace SPDE
@@ -24,7 +25,7 @@ variable {Ω : Type*} [MeasurableSpace Ω] {μ : Measure Ω}
 
 Bundling these hypotheses keeps the textbook statement readable while the
 individual fields remain available to the lower-level proof API. -/
-structure ItoFormulaHypotheses {F : Filtration Ω ℝ}
+structure ItoFormulaCoreHypotheses {F : Filtration Ω ℝ}
     (X : ItoProcessCore F μ) (f : ℝ → ℝ → ℝ) : Prop where
   time_differentiable : ∀ x, Differentiable ℝ (fun t => f t x)
   space_contDiff : ∀ t, ContDiff ℝ 2 (fun x => f t x)
@@ -67,7 +68,7 @@ theorem ito_formula_martingale_core {F : Filtration Ω ℝ}
       ∀ A : Set Ω, @MeasurableSet Ω (F.σ_algebra s) A →
       ∫ ω in A, itoRemainderCore X f t ω ∂μ = ∫ ω in A, itoRemainderCore X f s ω ∂μ := by
   let R : ItoProcessRegularity X := ItoProcessRegularity.ofSplit C DR D FC
-  let Xp : ItoProcess F μ := X.toItoProcess R
+  let Xp : ItoProcessModel F μ := X.toItoProcess R
   have hdiff_bdd_core : ∃ M : ℝ, ∀ t ω, |X.diffusion t ω| ≤ M := hdiff_bdd
   have hdrift_bdd_core : ∃ M : ℝ, ∀ t ω, |X.drift t ω| ≤ M := hdrift_bdd
   have hf_x_bdd_core : ∃ M : ℝ, ∀ t x, |deriv (fun x => f t x) x| ≤ M := hf_x_bdd
@@ -104,11 +105,11 @@ theorem ito_formula_martingale_core {F : Filtration Ω ℝ}
       f hf_t hf_x hMx hMt hMxx hd hσ
       hf_t_cont hf'_cont hf''_cont hX0_sq t' ht'
   have hrem_int' : ∀ t', 0 ≤ t' →
-      Integrable (itoRemainder Xp f t') μ := by
+      Integrable (itoRemainderModel Xp f t') μ := by
     intro t' ht'
     simpa [Xp, itoRemainder_eq_core] using hrem_int t' ht'
   have hrem_sq_int' : ∀ t', 0 ≤ t' →
-      Integrable (fun ω => (itoRemainder Xp f t' ω)^2) μ := by
+      Integrable (fun ω => (itoRemainderModel Xp f t' ω)^2) μ := by
     intro t' ht'
     simpa [Xp, itoRemainder_eq_core] using hrem_sq_int t' ht'
   intro s t hs hst A hA
@@ -118,7 +119,7 @@ theorem ito_formula_martingale_core {F : Filtration Ω ℝ}
   have hst_lt : s < t := lt_of_le_of_ne hst hst_eq
   have ht_pos : 0 < t := lt_of_le_of_lt hs hst_lt
   have hmain :
-      ∫ ω in A, itoRemainder Xp f t ω ∂μ = ∫ ω in A, itoRemainder Xp f s ω ∂μ := by
+      ∫ ω in A, itoRemainderModel Xp f t ω ∂μ = ∫ ω in A, itoRemainderModel Xp f s ω ∂μ := by
     exact martingale_setIntegral_eq_of_L2_limit
       (hrem_int' s hs)
       (hrem_int' t ht_pos.le)
@@ -256,7 +257,7 @@ theorem ito_formula_core_ofRegularity {F : Filtration Ω ℝ}
       f hf_t hf_x hdiff_bdd hdrift_bdd hf_x_bdd hf_xx_bdd hf_t_bdd
       hf_t_cont hf'_cont hf''_cont hX0_sq)
 
-/-! ## Textbook-facing statement -/
+/-! ## Bundled compatibility statement -/
 
 /-- The martingale in Itô's formula, bundled with adaptedness and integrability
 on `[0, ∞)`. -/
@@ -265,7 +266,7 @@ noncomputable def itoFormulaMartingaleCore {F : Filtration Ω ℝ}
     (X : ItoProcessCore F μ)
     (R : ItoProcessRegularity X)
     (f : ℝ → ℝ → ℝ)
-    (H : ItoFormulaHypotheses X f) :
+    (H : ItoFormulaCoreHypotheses X f) :
     NonnegativeMartingale F μ ℝ :=
   itoFormulaMartingaleOfBounds (X.toItoProcess R) f
     H.time_differentiable H.space_contDiff
@@ -279,10 +280,10 @@ noncomputable def itoFormulaMartingaleCore {F : Filtration Ω ℝ}
     (X : ItoProcessCore F μ)
     (R : ItoProcessRegularity X)
     (f : ℝ → ℝ → ℝ)
-    (H : ItoFormulaHypotheses X f) :
+    (H : ItoFormulaCoreHypotheses X f) :
     (itoFormulaMartingaleCore X R f H).process = itoRemainderCore X f := rfl
 
-/-- Textbook form of Itô's formula.
+/-- Bundled compatibility form of Itô's formula.
 
 The stochastic term is returned as an actual martingale on nonnegative times,
 so adaptedness, integrability, and the martingale identity are all part of the
@@ -292,7 +293,7 @@ theorem ito_formula_textbook {F : Filtration Ω ℝ}
     (X : ItoProcessCore F μ)
     (R : ItoProcessRegularity X)
     (f : ℝ → ℝ → ℝ)
-    (H : ItoFormulaHypotheses X f) :
+    (H : ItoFormulaCoreHypotheses X f) :
     ∃ M : NonnegativeMartingale F μ ℝ,
       (∀ᵐ ω ∂μ, M.process 0 ω = 0) ∧
       ∀ t : ℝ, 0 ≤ t → ∀ᵐ ω ∂μ,

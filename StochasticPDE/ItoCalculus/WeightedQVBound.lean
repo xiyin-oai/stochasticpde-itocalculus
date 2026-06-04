@@ -13,7 +13,7 @@ E[(Σ wᵢ(QVᵢ - (ΔXᵢ)²))²] ≤ C · T/(n+1) for adapted bounded weights 
 
 ## Main results
 
-* `ItoProcess.weighted_compensated_orthogonal` - Weighted compensated squared SI increments
+* `ItoProcessModel.weighted_compensated_orthogonal` - Weighted compensated squared SI increments
   on disjoint intervals are orthogonal: E[(φ₁·Z₁)(φ₂·Z₂)] = 0
 * `weighted_compensated_orthogonal_partition` - Partition-level specialization
 * `weighted_capped_qv_L2_bound` - The full weighted bound
@@ -36,8 +36,8 @@ variable {Ω : Type*} [MeasurableSpace Ω] {μ : Measure Ω}
 set_option maxHeartbeats 800000 in
 /-- Weighted compensated squared SI increments on disjoint intervals are orthogonal:
     E[(φ₁·Z₁)(φ₂·Z₂)] = 0 for F_{s₂}-measurable bounded φ₁, φ₂ and t₁ ≤ s₂. -/
-theorem ItoProcess.weighted_compensated_orthogonal {F : Filtration Ω ℝ}
-    (X : ItoProcess F μ) [IsProbabilityMeasure μ]
+theorem ItoProcessModel.weighted_compensated_orthogonal {F : Filtration Ω ℝ}
+    (X : ItoProcessModel F μ) [IsProbabilityMeasure μ]
     {Mσ : ℝ} (hMσ : ∀ t ω, |X.diffusion t ω| ≤ Mσ)
     (s₁ t₁ s₂ t₂ : ℝ) (hs₁ : 0 ≤ s₁) (hst₁ : s₁ ≤ t₁) (ht₁s₂ : t₁ ≤ s₂) (hst₂ : s₂ ≤ t₂)
     (φ₁ φ₂ : Ω → ℝ) {C₁ C₂ : ℝ}
@@ -227,7 +227,7 @@ theorem ItoProcess.weighted_compensated_orthogonal {F : Filtration Ω ℝ}
     τᵢ = min(i·T/(n+1), u). -/
 theorem weighted_compensated_orthogonal_partition {F : Filtration Ω ℝ}
     [IsProbabilityMeasure μ]
-    (X : ItoProcess F μ)
+    (X : ItoProcessModel F μ)
     {Mσ : ℝ} (hMσ : ∀ t ω, |X.diffusion t ω| ≤ Mσ)
     (T u : ℝ) (hT : 0 ≤ T) (hu : 0 ≤ u) (_huT : u ≤ T) (n : ℕ)
     (w : Fin (n+1) → Ω → ℝ) {C_w : ℝ}
@@ -266,7 +266,7 @@ set_option maxHeartbeats 4000000 in
 /-- Weighted QV discrepancy L2 bound for capped partitions. -/
 theorem weighted_capped_qv_L2_bound {F : Filtration Ω ℝ}
     [IsProbabilityMeasure μ]
-    (X : ItoProcess F μ)
+    (X : ItoProcessModel F μ)
     {Mμ : ℝ} (hMμ : ∀ t ω, |X.drift t ω| ≤ Mμ)
     {Mσ : ℝ} (hMσ : ∀ t ω, |X.diffusion t ω| ≤ Mσ)
     (T u : ℝ) (hT : 0 < T) (hu : 0 ≤ u) (huT : u ≤ T) (n : ℕ)

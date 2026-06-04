@@ -16,16 +16,15 @@ import Mathlib.Analysis.Calculus.ContDiff.Defs
 import Mathlib.MeasureTheory.Function.L2Space
 
 /-!
-# Stochastic Integration (Itô Calculus)
+# Internal Stochastic Integration
 
-This file develops stochastic integration with respect to Brownian motion
-and more general semimartingales.
+This file develops the L² machinery used by the analytic proof. The public
+textbook definitions are in `ItoProcess.lean`.
 
 ## Main Definitions
 
-* `StochasticIntegral` - The Itô integral ∫₀ᵗ H_s dW_s
-* `ItoProcess` - Processes of the form dX = μ dt + σ dW
-* `ItoFormula` - Itô's formula for C² functions
+* `ItoIntegral` - The Itô integral ∫₀ᵗ H_s dW_s on a finite horizon
+* `ItoProcessModel` - The proof-oriented representation of an Itô process
 
 ## References
 
@@ -1322,7 +1321,7 @@ end ItoIntegral
 
     The stochastic integral ∫₀ᵗ σ_s dW_s is represented as a process field,
     characterized as an L² limit of simple process integrals. -/
-structure ItoProcess (F : Filtration Ω ℝ) (μ : Measure Ω) where
+structure ItoProcessModel (F : Filtration Ω ℝ) (μ : Measure Ω) where
   /-- The process X -/
   process : ℝ → Ω → ℝ
   /-- The drift coefficient μ -/
@@ -1453,7 +1452,7 @@ structure ItoProcess (F : Filtration Ω ℝ) (μ : Measure Ω) where
       for L² martingales with continuous quadratic variation). -/
   process_continuous : ∀ᵐ ω ∂μ, Continuous (fun t => process t ω)
 
-namespace ItoProcess
+namespace ItoProcessModel
 
 variable {F : Filtration Ω ℝ} {μ : Measure Ω}
 
@@ -1500,7 +1499,7 @@ private theorem stochasticIntegral_at_Ft_measurable
     Derived from a.e. convergence of the approximating sequence: each SI_n(t) is
     measurable (hence ASM), and SI_n(t) → SI(t) a.e., so SI(t) is ASM by
     `aestronglyMeasurable_of_tendsto_ae`. -/
-theorem stoch_integral_aestronglyMeasurable (X : ItoProcess F μ)
+theorem stoch_integral_aestronglyMeasurable (X : ItoProcessModel F μ)
     (t : ℝ) (ht : 0 ≤ t) :
     AEStronglyMeasurable (X.stoch_integral t) μ := by
   obtain ⟨approx, h_adapted, _, _, _, _, _, hae⟩ := X.stoch_integral_is_L2_limit
@@ -1520,7 +1519,7 @@ theorem stoch_integral_aestronglyMeasurable (X : ItoProcess F μ)
     4. ∫⁻ ofReal(SI_n²) = ofReal(∫ SI_n²) (Bochner = lintegral for nonneg integrable)
     5. liminf ofReal(∫ SI_n²) = ofReal(L) (Tendsto.liminf_eq from isometry convergence)
     6. ofReal(L) < ⊤ -/
-theorem stoch_integral_sq_integrable (X : ItoProcess F μ) [IsProbabilityMeasure μ]
+theorem stoch_integral_sq_integrable (X : ItoProcessModel F μ) [IsProbabilityMeasure μ]
     (t : ℝ) (ht : t ≥ 0) :
     Integrable (fun ω => (X.stoch_integral t ω) ^ 2) μ := by
   obtain ⟨approx, h_adapted, h_bounded, h_nonneg, _, hiso, _, hae⟩ :=
@@ -1584,7 +1583,7 @@ theorem stoch_integral_sq_integrable (X : ItoProcess F μ) [IsProbabilityMeasure
 /-- The stochastic integral is integrable at each t ≥ 0.
     On a probability space, follows from `stoch_integral_sq_integrable`:
     L² ⊂ L¹ on finite measure spaces (Cauchy-Schwarz). -/
-theorem stoch_integral_integrable (X : ItoProcess F μ) [IsProbabilityMeasure μ]
+theorem stoch_integral_integrable (X : ItoProcessModel F μ) [IsProbabilityMeasure μ]
     (t : ℝ) (ht : t ≥ 0) :
     Integrable (X.stoch_integral t) μ := by
   -- L² ⊂ L¹ on probability spaces: |f(ω)| ≤ f(ω)² + 1
@@ -1608,7 +1607,7 @@ theorem stoch_integral_integrable (X : ItoProcess F μ) [IsProbabilityMeasure μ
 
     Uses: `BM_adapted_to_F` (BM is F-adapted), `usual_conditions` (completeness). -/
 theorem stoch_integral_adapted [IsProbabilityMeasure μ]
-    (X : ItoProcess F μ) (t : ℝ) (ht : 0 ≤ t) :
+    (X : ItoProcessModel F μ) (t : ℝ) (ht : 0 ≤ t) :
     @Measurable Ω ℝ (F.σ_algebra t) _ (X.stoch_integral t) := by
   -- Step 1: Get F-adapted approximants with a.e. convergence
   obtain ⟨approx, h_adapted, _, _, _, _, _, hae⟩ := X.stoch_integral_is_L2_limit
@@ -1649,7 +1648,7 @@ theorem stoch_integral_adapted [IsProbabilityMeasure μ]
 
 /-- The stochastic integral is measurable (in the ambient σ-algebra) at each t ≥ 0.
     Follows from F_t-measurability (stoch_integral_adapted) since F_t ≤ ambient. -/
-theorem stoch_integral_measurable (X : ItoProcess F μ) [IsProbabilityMeasure μ]
+theorem stoch_integral_measurable (X : ItoProcessModel F μ) [IsProbabilityMeasure μ]
     (t : ℝ) (ht : 0 ≤ t) :
     Measurable (X.stoch_integral t) :=
   (X.stoch_integral_adapted t ht).mono (F.le_ambient t) le_rfl
@@ -1657,7 +1656,7 @@ theorem stoch_integral_measurable (X : ItoProcess F μ) [IsProbabilityMeasure μ
 /-- The stochastic integral at time 0 is 0 a.s.
     Follows from L² convergence: simple process integrals at time 0 are all 0,
     so the L² limit is 0. Proved in Helpers/ from `stoch_integral_is_L2_limit`. -/
-theorem stoch_integral_initial (X : ItoProcess F μ) :
+theorem stoch_integral_initial (X : ItoProcessModel F μ) :
     ∀ᵐ ω ∂μ, X.stoch_integral 0 ω = 0 := by
   obtain ⟨approx, _, _, hnn, _, _, _, hae⟩ := X.stoch_integral_is_L2_limit
   -- Step 1: Simple process integrals at t=0 are all 0.
@@ -1700,7 +1699,7 @@ theorem stoch_integral_initial (X : ItoProcess F μ) :
     Proof: simple process integrals are martingales (Phase 3), L² limits preserve
     the martingale set-integral property (Phase 4), and F ≤ BM.F lets us
     upgrade F-measurability of A to BM.F-measurability. -/
-theorem stoch_integral_martingale (X : ItoProcess F μ) [IsProbabilityMeasure μ] (s t : ℝ)
+theorem stoch_integral_martingale (X : ItoProcessModel F μ) [IsProbabilityMeasure μ] (s t : ℝ)
     (hs : 0 ≤ s) (hst : s ≤ t)
     (A : Set Ω) (hA : @MeasurableSet Ω (F.σ_algebra s) A) :
     ∫ ω in A, X.stoch_integral t ω ∂μ = ∫ ω in A, X.stoch_integral s ω ∂μ := by
@@ -1716,6 +1715,6 @@ theorem stoch_integral_martingale (X : ItoProcess F μ) [IsProbabilityMeasure μ
     (fun u hu _ => X.stoch_integral_sq_integrable u hu)
     hs hst le_rfl hA'
 
-end ItoProcess
+end ItoProcessModel
 
 end SPDE
