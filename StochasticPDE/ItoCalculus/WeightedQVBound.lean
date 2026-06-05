@@ -262,6 +262,32 @@ theorem weighted_compensated_orthogonal_partition {F : Filtration Ω ℝ}
 
 /-! ## Main weighted QV discrepancy L² bound -/
 
+/-- Weighted discrepancy between integrated quadratic variation and squared
+Itô-process increments on a capped uniform partition. -/
+noncomputable def weightedCappedQVDiscrepancy {F : Filtration Ω ℝ}
+    (X : ItoProcessModel F μ) (T u : ℝ) (n : ℕ)
+    (w : Fin (n + 1) → Ω → ℝ) (ω : Ω) : ℝ :=
+  ∑ i : Fin (n + 1), w i ω *
+    ((∫ s in Icc (min (↑(i : ℕ) * T / ↑(n + 1)) u)
+        (min ((↑(i : ℕ) + 1) * T / ↑(n + 1)) u),
+      (X.diffusion s ω) ^ 2 ∂volume) -
+     (X.process (min ((↑(i : ℕ) + 1) * T / ↑(n + 1)) u) ω -
+      X.process (min (↑(i : ℕ) * T / ↑(n + 1)) u) ω) ^ 2)
+
+/-- Measurability of the weighted capped quadratic-variation discrepancy. -/
+theorem weightedCappedQVDiscrepancy_measurable {F : Filtration Ω ℝ}
+    (X : ItoProcessModel F μ) (T u : ℝ) (n : ℕ)
+    (w : Fin (n + 1) → Ω → ℝ) (hw : ∀ i, Measurable (w i)) :
+    Measurable (weightedCappedQVDiscrepancy X T u n w) := by
+  apply Finset.measurable_sum
+  intro i _
+  apply (hw i).mul
+  apply Measurable.sub
+  · exact ((X.diffusion_jointly_measurable.pow_const 2).stronglyMeasurable
+      |>.integral_prod_left' (μ := volume.restrict (Icc _ _))).measurable
+  · exact (((X.process_adapted _).mono (F.le_ambient _) le_rfl).sub
+      ((X.process_adapted _).mono (F.le_ambient _) le_rfl)).pow_const 2
+
 set_option maxHeartbeats 4000000 in
 /-- Square-integrability and the quantitative L² estimate for the weighted
 quadratic-variation discrepancy on capped partitions. -/
@@ -275,23 +301,25 @@ theorem weighted_capped_qv_L2_estimate {F : Filtration Ω ℝ}
     (hw_bdd : ∀ (i : Fin (n+1)) (ω : Ω), |w i ω| ≤ C_w)
     (hw_meas : ∀ i : Fin (n+1),
       @Measurable Ω ℝ (F.σ_algebra (min (↑(i : ℕ) * T / ↑(n + 1)) u)) _ (w i)) :
-    Integrable (fun ω => (∑ i : Fin (n + 1),
-        w i ω *
-        ((∫ s in Icc (min (↑(i : ℕ) * T / ↑(n + 1)) u)
-            (min ((↑(i : ℕ) + 1) * T / ↑(n + 1)) u),
-          (X.diffusion s ω) ^ 2 ∂volume) -
-         (X.process (min ((↑(i : ℕ) + 1) * T / ↑(n + 1)) u) ω -
-          X.process (min (↑(i : ℕ) * T / ↑(n + 1)) u) ω) ^ 2)) ^ 2) μ ∧
-    ∫ ω, (∑ i : Fin (n + 1),
-        w i ω *
-        ((∫ s in Icc (min (↑(i : ℕ) * T / ↑(n + 1)) u)
-            (min ((↑(i : ℕ) + 1) * T / ↑(n + 1)) u),
-          (X.diffusion s ω) ^ 2 ∂volume) -
-         (X.process (min ((↑(i : ℕ) + 1) * T / ↑(n + 1)) u) ω -
-          X.process (min (↑(i : ℕ) * T / ↑(n + 1)) u) ω) ^ 2)) ^ 2 ∂μ ≤
+    Integrable (fun ω => (weightedCappedQVDiscrepancy X T u n w ω) ^ 2) μ ∧
+    ∫ ω, (weightedCappedQVDiscrepancy X T u n w ω) ^ 2 ∂μ ≤
     3 * (C_w ^ 2 * 8 * Mσ ^ 4 * u +
       4 * C_w ^ 2 * Mμ ^ 2 * Mσ ^ 2 * u * T +
       C_w ^ 2 * Mμ ^ 4 * u ^ 2 * T) * T / ↑(n + 1) := by
+  change Integrable (fun ω => (∑ i : Fin (n + 1),
+      w i ω *
+      ((∫ s in Icc (min (↑(i : ℕ) * T / ↑(n + 1)) u)
+          (min ((↑(i : ℕ) + 1) * T / ↑(n + 1)) u),
+        (X.diffusion s ω) ^ 2 ∂volume) -
+       (X.process (min ((↑(i : ℕ) + 1) * T / ↑(n + 1)) u) ω -
+        X.process (min (↑(i : ℕ) * T / ↑(n + 1)) u) ω) ^ 2)) ^ 2) μ ∧
+    ∫ ω, (∑ i : Fin (n + 1),
+      w i ω *
+      ((∫ s in Icc (min (↑(i : ℕ) * T / ↑(n + 1)) u)
+          (min ((↑(i : ℕ) + 1) * T / ↑(n + 1)) u),
+        (X.diffusion s ω) ^ 2 ∂volume) -
+       (X.process (min ((↑(i : ℕ) + 1) * T / ↑(n + 1)) u) ω -
+        X.process (min (↑(i : ℕ) * T / ↑(n + 1)) u) ω) ^ 2)) ^ 2 ∂μ ≤ _
   -- === SETUP ===
   have hn_pos : (0 : ℝ) < ↑(n + 1) := by positivity
   haveI : Nonempty Ω := nonempty_of_isProbabilityMeasure μ
@@ -765,13 +793,7 @@ theorem weighted_capped_qv_L2_bound {F : Filtration Ω ℝ}
     (hw_bdd : ∀ (i : Fin (n+1)) (ω : Ω), |w i ω| ≤ C_w)
     (hw_meas : ∀ i : Fin (n+1),
       @Measurable Ω ℝ (F.σ_algebra (min (↑(i : ℕ) * T / ↑(n + 1)) u)) _ (w i)) :
-    ∫ ω, (∑ i : Fin (n + 1),
-        w i ω *
-        ((∫ s in Icc (min (↑(i : ℕ) * T / ↑(n + 1)) u)
-            (min ((↑(i : ℕ) + 1) * T / ↑(n + 1)) u),
-          (X.diffusion s ω) ^ 2 ∂volume) -
-         (X.process (min ((↑(i : ℕ) + 1) * T / ↑(n + 1)) u) ω -
-          X.process (min (↑(i : ℕ) * T / ↑(n + 1)) u) ω) ^ 2)) ^ 2 ∂μ ≤
+    ∫ ω, (weightedCappedQVDiscrepancy X T u n w ω) ^ 2 ∂μ ≤
     3 * (C_w ^ 2 * 8 * Mσ ^ 4 * u +
       4 * C_w ^ 2 * Mμ ^ 2 * Mσ ^ 2 * u * T +
       C_w ^ 2 * Mμ ^ 4 * u ^ 2 * T) * T / ↑(n + 1) :=
