@@ -72,6 +72,10 @@ theorem contDiff_two_deriv_continuous {f : ℝ → ℝ}
     (hf : ContDiff ℝ 2 f) : Continuous (deriv f) :=
   ((contDiff_succ_iff_deriv (n := 1)).mp hf).2.2.continuous
 
+/-- The uniform partition time, capped at the evaluation time. -/
+private def cappedPartitionTime (T : ℝ) (n : ℕ) (i u : ℝ) : ℝ :=
+  min (i * T / ((n + 1 : ℕ) : ℝ)) u
+
 /-- min(·, c) is non-expansive: min b c - min a c ≤ b - a when a ≤ b -/
 private lemma min_sub_min_le_sub {a b c : ℝ} (h : a ≤ b) :
     min b c - min a c ≤ b - a := by
@@ -233,6 +237,14 @@ private lemma sum_capped_partition_widths {n : ℕ} {T u : ℝ}
     exact min_eq_right huT
   rw [h0, hn, sub_zero]
 
+/-- The mesh of a uniform partition tends to zero. -/
+private lemma uniform_mesh_tendsto_zero (T : ℝ) :
+    Filter.Tendsto (fun n : ℕ => T / ((n : ℝ) + 1)) atTop (nhds 0) := by
+  simpa only [mul_zero] using
+    (tendsto_const_nhds (x := T)).mul
+      (tendsto_one_div_add_atTop_nhds_zero_nat (𝕜 := ℝ))
+      |>.congr (fun n => by simp [mul_comm T, div_eq_mul_inv])
+
 /-- Partition error bound: if each sub-integral is within C·Δτᵢ of the corresponding cᵢ,
     then the total error |∫g - Σcᵢ| ≤ C·u. Abstracts the common pattern in E1 and E2. -/
 private lemma partition_error_bound {g : ℝ → ℝ} {n : ℕ} {T u C : ℝ}
@@ -296,6 +308,30 @@ private theorem ae_bounded_error_L2
     exact sq_le_sq' (neg_le_of_abs_le (hω n)) (abs_le.mp (hω n)).2
   · filter_upwards [htend] with ω hω
     simpa only [zero_pow (by norm_num : 2 ≠ 0)] using hω.pow 2
+
+/-- Package an a.e. bounded approximation error into target measurability and
+`L²` convergence. -/
+private theorem approximation_error_L2
+    [IsProbabilityMeasure μ]
+    (target : Ω → ℝ) (approx : ℕ → Ω → ℝ) (C : ℝ)
+    (happrox : ∀ n, AEStronglyMeasurable (approx n) μ)
+    (hbound : ∀ᵐ ω ∂μ, ∀ n, |target ω - approx n ω| ≤ C)
+    (htend : ∀ᵐ ω ∂μ,
+      Filter.Tendsto (fun n => target ω - approx n ω) atTop (nhds 0)) :
+    AEStronglyMeasurable target μ ∧
+      (∀ n, AEStronglyMeasurable (fun ω => target ω - approx n ω) μ) ∧
+      (∀ n, Integrable (fun ω => (target ω - approx n ω) ^ 2) μ) ∧
+      Filter.Tendsto
+        (fun n => ∫ ω, (target ω - approx n ω) ^ 2 ∂μ) atTop (nhds 0) := by
+  have htarget : AEStronglyMeasurable target μ :=
+    aestronglyMeasurable_of_tendsto_ae (u := atTop) happrox
+      (htend.mono fun ω hω => by
+        have h := (tendsto_const_nhds (x := target ω)).sub hω
+        simpa only [sub_zero] using h.congr (fun n => by ring))
+  have herr : ∀ n,
+      AEStronglyMeasurable (fun ω => target ω - approx n ω) μ :=
+    fun n => htarget.sub (happrox n)
+  exact ⟨htarget, herr, ae_bounded_error_L2 _ C herr hbound htend⟩
 
 /-- Weighted left-endpoint Riemann errors converge to zero in `L²`.
 
@@ -404,15 +440,8 @@ private theorem weightedRiemannError_L2_convergence
     have hηpos : 0 < η := div_pos hε hden
     obtain ⟨δ, hδpos, hδ⟩ :=
       (Metric.uniformContinuousOn_iff.mp huc) η hηpos
-    have hmesh : Filter.Tendsto (fun n : ℕ => T / ((n : ℝ) + 1))
-        atTop (nhds 0) := by
-      have h1 : Filter.Tendsto (fun _ : ℕ => T) atTop (nhds T) :=
-        tendsto_const_nhds
-      have h2 := tendsto_one_div_add_atTop_nhds_zero_nat (𝕜 := ℝ)
-      have h3 := Filter.Tendsto.mul h1 h2
-      simp only [mul_zero] at h3
-      exact h3.congr fun n => by simp [mul_comm T, div_eq_mul_inv]
-    obtain ⟨N, hN⟩ := (Metric.tendsto_atTop.mp hmesh) δ hδpos
+    obtain ⟨N, hN⟩ :=
+      (Metric.tendsto_atTop.mp (uniform_mesh_tendsto_zero T)) δ hδpos
     refine ⟨N, fun n hn => ?_⟩
     rw [Real.dist_eq, sub_zero]
     have hmesh_n : T / (↑n + 1) < δ := by
@@ -445,29 +474,16 @@ private theorem weightedRiemannError_L2_convergence
               ε * (Ca * u / (Ca * u + 1)) := by ring
           _ < ε * 1 := mul_lt_mul_of_pos_left this hε
           _ = ε := mul_one ε
-  have hint_aesm : AEStronglyMeasurable
-      (fun ω => ∫ s in Set.Icc 0 u, c s ω * a s ω ∂volume) μ :=
-    aestronglyMeasurable_of_tendsto_ae (u := atTop)
-      (f := fun n ω => ∑ i : Fin (n + 1),
-        c (min (↑(i : ℕ) * T / ↑(n + 1)) u) ω *
-          ∫ s in Set.Icc (min (↑(i : ℕ) * T / ↑(n + 1)) u)
-              (min ((↑(i : ℕ) + 1) * T / ↑(n + 1)) u),
-            a s ω ∂volume)
-      (fun n => (hsum_sm n).aestronglyMeasurable)
-      (herr_ae.mono fun ω hω => by
-        have := (tendsto_const_nhds (x :=
-          ∫ s in Set.Icc 0 u, c s ω * a s ω ∂volume)).sub hω
-        simp only [sub_zero] at this
-        exact this.congr fun n => by
-          simp only [weightedRiemannError]
-          ring)
-  have herr_aesm : ∀ n,
-      AEStronglyMeasurable (weightedRiemannError c a T n u) μ :=
-    fun n => hint_aesm.sub (hsum_sm n).aestronglyMeasurable
-  exact ⟨herr_aesm, ae_bounded_error_L2
-    (fun n ω => weightedRiemannError c a T n u ω)
-    (2 * Cc * Ca * u)
-    herr_aesm herr_bdd herr_ae⟩
+  have h := approximation_error_L2
+    (fun ω => ∫ s in Set.Icc 0 u, c s ω * a s ω ∂volume)
+    (fun n ω => ∑ i : Fin (n + 1),
+      c (min (↑(i : ℕ) * T / ↑(n + 1)) u) ω *
+        ∫ s in Set.Icc (min (↑(i : ℕ) * T / ↑(n + 1)) u)
+            (min ((↑(i : ℕ) + 1) * T / ↑(n + 1)) u),
+          a s ω ∂volume)
+    (2 * Cc * Ca * u) (fun n => (hsum_sm n).aestronglyMeasurable)
+    herr_bdd herr_ae
+  simpa only [weightedRiemannError] using ⟨h.2.1, h.2.2⟩
 
 /-- Error from freezing only the path variable at the right endpoint of each
 partition cell while retaining the exact time dependence in the integrand. -/
@@ -589,14 +605,8 @@ private theorem frozenPathRiemannError_L2_convergence
       (Metric.uniformContinuousOn_iff.mp hb_uc) η hηpos
     obtain ⟨δx, hδxpos, hδx⟩ :=
       (Metric.uniformContinuousOn_iff.mp hx_uc) δb hδbpos
-    have hmesh : Filter.Tendsto (fun n : ℕ => T / ((n : ℝ) + 1))
-        atTop (nhds 0) := by
-      have h1 : Filter.Tendsto (fun _ : ℕ => T) atTop (nhds T) :=
-        tendsto_const_nhds
-      have h2 := tendsto_one_div_add_atTop_nhds_zero_nat (𝕜 := ℝ)
-      simpa only [mul_zero] using (h1.mul h2).congr
-        (fun n => by simp [mul_comm T, div_eq_mul_inv])
-    obtain ⟨N, hN⟩ := (Metric.tendsto_atTop.mp hmesh) δx hδxpos
+    obtain ⟨N, hN⟩ :=
+      (Metric.tendsto_atTop.mp (uniform_mesh_tendsto_zero T)) δx hδxpos
     refine ⟨N, fun n hn => ?_⟩
     rw [Real.dist_eq, sub_zero]
     have hmesh_n : T / (↑n + 1) < δx := by
@@ -644,25 +654,15 @@ private theorem frozenPathRiemannError_L2_convergence
             rw [div_lt_one hden]
             linarith
           _ = ε := mul_one ε
-  have hint_aesm : AEStronglyMeasurable
-      (fun ω => ∫ s in Set.Icc 0 u, b s (x s ω) ∂volume) μ :=
-    aestronglyMeasurable_of_tendsto_ae (u := atTop)
-      (f := fun n ω => ∑ i : Fin (n + 1),
-        ∫ s in Set.Icc (min (↑(i : ℕ) * T / ↑(n + 1)) u)
-            (min ((↑(i : ℕ) + 1) * T / ↑(n + 1)) u),
-          b s (x (min ((↑(i : ℕ) + 1) * T / ↑(n + 1)) u) ω) ∂volume)
-      (fun n => (hsum_sm n).aestronglyMeasurable)
-      (herr_ae.mono fun ω hω => by
-        have := (tendsto_const_nhds (x :=
-          ∫ s in Set.Icc 0 u, b s (x s ω) ∂volume)).sub hω
-        simp only [sub_zero] at this
-        exact this.congr fun n => by
-          simp only [frozenPathRiemannError]
-          ring)
-  exact ⟨hint_aesm, ae_bounded_error_L2
-    (fun n ω => frozenPathRiemannError b x T n u ω) (2 * Cb * u)
-    (fun n => hint_aesm.sub (hsum_sm n).aestronglyMeasurable)
-    herr_bdd herr_ae⟩
+  have h := approximation_error_L2
+    (fun ω => ∫ s in Set.Icc 0 u, b s (x s ω) ∂volume)
+    (fun n ω => ∑ i : Fin (n + 1),
+      ∫ s in Set.Icc (min (↑(i : ℕ) * T / ↑(n + 1)) u)
+          (min ((↑(i : ℕ) + 1) * T / ↑(n + 1)) u),
+        b s (x (min ((↑(i : ℕ) + 1) * T / ↑(n + 1)) u) ω) ∂volume)
+    (2 * Cb * u) (fun n => (hsum_sm n).aestronglyMeasurable)
+    herr_bdd herr_ae
+  simpa only [frozenPathRiemannError] using ⟨h.1, h.2.2⟩
 
 /-! ## Second derivative continuity -/
 
@@ -683,8 +683,7 @@ Define: M_n(u) = Σᵢ f'ₓ(tᵢ, X_{tᵢ}) · [SI(min(tᵢ₊₁, u)) - SI(min
 
 **Martingale property**: For 0 ≤ v ≤ u and A ∈ F_v,
   ∫_A M_n(u) = ∫_A M_n(v)
-follows term-by-term from SI being a martingale and f'(X_{tᵢ}) being F_{tᵢ}-adapted,
-via `stoch_integral_martingale` + `integral_mul_eq_zero_of_setIntegral_eq_zero`.
+follows term-by-term from SI being a martingale and f'(X_{tᵢ}) being F_{tᵢ}-adapted.
 
 **L² convergence**: M_n(u) → itoRemainderModel(u) in L² as mesh → 0.
 The error decomposes as:
@@ -955,10 +954,6 @@ private lemma error_decomp_algebra
     (h_sum : S1 + S2 + S3 + S4 + SI = gu - g0) :
     SI - Rem = (int_a - S1) + (int_b - S2) + (int_c - S3) - S4 := by
   linarith
-
-/-- The uniform partition time, capped at the evaluation time. -/
-private def cappedPartitionTime (T : ℝ) (n : ℕ) (i u : ℝ) : ℝ :=
-  min (i * T / ((n + 1 : ℕ) : ℝ)) u
 
 /-- Uniform partition points, including the right endpoint of the last cell,
     lie below the terminal time. -/

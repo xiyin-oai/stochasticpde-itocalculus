@@ -369,6 +369,22 @@ lemma diffusion_sq_integral_bound {F : Filtration Ω ℝ}
     _ = Mσ ^ 2 * (t - s) := by
         rw [setIntegral_const, smul_eq_mul, Real.volume_real_Icc_of_le hst, mul_comm]
 
+/-- The bounded-diffusion consequence of the increment Itô isometry. -/
+theorem stoch_integral_increment_L2_bound {F : Filtration Ω ℝ}
+    (X : ItoProcessModel F μ) [IsProbabilityMeasure μ]
+    {Mσ : ℝ} (hMσ : ∀ t ω, |X.diffusion t ω| ≤ Mσ)
+    (s t : ℝ) (hs : 0 ≤ s) (hst : s ≤ t) :
+    ∫ ω, (X.stoch_integral t ω - X.stoch_integral s ω) ^ 2 ∂μ ≤
+      Mσ ^ 2 * (t - s) := by
+  rw [X.stoch_integral_isometry s t hs hst]
+  exact (integral_mono_of_nonneg
+    (ae_of_all _ fun ω => integral_nonneg_of_ae
+      (ae_of_all _ fun u => sq_nonneg (X.diffusion u ω)))
+    (integrable_const _)
+    (ae_of_all _ fun ω => (le_abs_self _).trans
+      (diffusion_sq_integral_bound X hMσ s t hst ω))).trans_eq
+    (by simp)
+
 /-- Z² is integrable with bounded diffusion.
     Uses: Z = Δ² - Q, so Z² ≤ 2Δ⁴ + 2Q². Δ⁴ integrable from QuarticBound, Q bounded. -/
 lemma compensated_sq_sq_integrable' {F : Filtration Ω ℝ}
